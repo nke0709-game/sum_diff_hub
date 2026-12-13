@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>합과 차 반반 대작전! - 큐브 &amp; 주머니 놀이터</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #fefce8 50%, #fdf2f8 100%);
+      min-height: 100vh;
+    }
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+    .pop-in {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .shake-gentle {
+      animation: shakeGentle 0.35s ease-in-out;
+    }
+    @keyframes shakeGentle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    .bag-wobble {
+      animation: bagWobble 0.4s ease-in-out;
+    }
+    @keyframes bagWobble {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-4deg) scale(1.03); }
+      75% { transform: rotate(4deg) scale(1.03); }
+    }
+    .snap-pop {
+      animation: snapPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes snapPop {
+      0% { transform: scale(1.22); }
+      65% { transform: scale(0.94); }
+      100% { transform: scale(1); }
+    }
+    .cube-unit {
+      position: relative;
+      border-radius: 5px;
+      box-shadow: inset 0 2px 2px rgba(255,255,255,0.45), inset 0 -2px 3px rgba(0,0,0,0.22), 0 1px 2px rgba(0,0,0,0.12);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .cube-unit::after {
+      content: '';
+      width: 44%;
+      height: 44%;
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.16);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .cube-unit-white::after {
+      background: rgba(148, 163, 184, 0.28);
+      box-shadow: inset 0 1px 2px rgba(100,116,139,0.4);
+    }
+    .cube-rod {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.75);
+      border-radius: 8px;
+      border: 1px solid rgba(203, 213, 225, 0.8);
+    }
+    .draggable-cube {
+      cursor: grab;
+      touch-action: none;
+    }
+    .draggable-cube:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+    .drop-zone-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+      transform: scale(1.02);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col items-center justify-start py-5 px-4 sm:py-8">
+
+  <div class="w-full max-w-2xl space-y-4">
+    <!-- 상단 공통 헤더 (홈으로 돌아가기 + 효과음 토글) -->
+    <header class="bg-white/95 backdrop-blur rounded-3xl shadow-md border border-sky-100 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="goHome()" class="px-3 py-2 rounded-2xl bg-sky-100 hover:bg-sky-200 active:scale-95 text-sky-900 font-jua text-sm sm:text-base transition flex items-center gap-1.5">
+          <span>🏠</span>
+          <span>홈 화면</span>
+        </button>
+        <div>
+          <div class="text-[11px] font-black text-sky-600">합과 차 반반 대작전!</div>
+          <div id="headerSubtitle" class="font-jua text-base sm:text-lg text-slate-800">오늘은 어떤 비밀 놀이를 해볼까요?</div>
+        </div>
+      </div>
+      <button type="button" id="soundToggleBtn" onclick="toggleSound()" class="bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 px-3 py-2 rounded-2xl text-sm font-bold transition flex items-center gap-1">
+        <span id="soundIcon">🔊</span>
+        <span class="hidden sm:inline text-xs">효과음</span>
+      </button>
+    </header>
+
+    <!-- 동적 메인 영역 (홈 화면 / 앱 1 / 앱 2) -->
+    <main id="appRoot" class="w-full bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-sky-100 overflow-hidden"></main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 공통 상태 및 효과음 / 음성 안내
+    // =========================================================================
+    let currentScreen = 'home'; // 'home' | 'cubes' | 'bag'
+    let soundEnabled = true;
+    let audioInitialized = false;
+
+    async function ensureAudioReady() {
+      if (!soundEnabled) return false;
+      try {
+        if (!audioInitialized && typeof Tone !== 'undefined') {
+          await Tone.start();
+          audioInitialized = true;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSoundEffect('click');
+    }
+
+    async function playSoundEffect(type) {
+      if (!soundEnabled || typeof Tone === 'undefined') return;
+      const ready = await ensureAudioReady();
+      if (!ready) return;
+
+      try {
+        const now = Tone.now();
+        if (type === 'click') {
+          const s = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.005, decay: 0.06, sustain: 0, release: 0.05 } }).toDestination();
+          s.volume.value = -10;
+          s.triggerAttackRelease('C6', '32n', now);
+        } else if (type === 'sliceOk' || type === 'rustle') {
+          const s = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.08 } }).toDestination();
+          s.volume.value = -7;
+          s.triggerAttackRelease('E5', '16n', now);
+          s.triggerAttackRelease('A5', '16n', now + 0.08);
+        } else if (type === 'blocked' || type === 'wrong') {
+          const s = new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.01, decay: 0.15, sustain: 0, release: 0.08 } }).toDestination();
+          s.volume.value = -13;
+          s.triggerAttackRelease('Eb4', '16n', now);
+          s.triggerAttackRelease('C4', '8n', now + 0.1);
+        } else if (type === 'snap') {
+          const m = new Tone.MembraneSynth({ pitchDecay: 0.015, octaves: 4, oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.03 } }).toDestination();
+          m.volume.value = -4;
+          m.triggerAttackRelease('C3', '32n', now);
+          m.triggerAttackRelease('G3', '32n', now + 0.075);
+        } else if (type === 'halfSuccess' || type === 'reveal') {
+          const p = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'triangle' }, envelope: { attack: 0.01, decay: 0.18, sustain: 0.05, release: 0.25 } }).toDestination();
+          p.volume.value = -6;
+          p.triggerAttackRelease('C5', '16n', now);
+          p.triggerAttackRelease('E5', '16n', now + 0.08);
+          p.triggerAttackRelease('G5', '8n', now + 0.16);
+        } else if (type === 'fanfare') {
+          const p = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'triangle' }, envelope: { attack: 0.01, decay: 0.22, sustain: 0.1, release: 0.35 } }).toDestination();
+          p.volume.value = -5;
+          p.triggerAttackRelease('C5', '16n', now);
+          p.triggerAttackRelease('E5', '16n', now + 0.08);
+          p.triggerAttackRelease('G5', '16n', now + 0.16);
+          p.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '4n', now + 0.26);
+        }
+      } catch (e) {
+        // 오디오 오류 무시
+      }
+    }
+
+    function stopSpokenPrompt() {
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {
+        // 무시
+      }
+    }
+
+    function speakPrompt(message, rate = 0.94, pitch = 1.08) {
+      if (!soundEnabled) return;
+      try {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = 'ko-KR';
+        utterance.rate = rate;
+        utterance.pitch = pitch;
+        const voices = window.speechSynthesis.getVoices();
+        const koreanVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ko'));
+        if (koreanVoice) utterance.voice = koreanVoice;
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        // 무시
+      }
+    }
+
+    const CUBE_PALETTE = {
+      red:    { name: '빨강', bg: '#ef4444', border: '#dc2626', isWhite: false },
+      orange: { name: '주황', bg: '#f97316', border: '#ea580c', isWhite: false },
+      yellow: { name: '노랑', bg: '#eab308', border: '#ca8a04', isWhite: false },
+      lime:   { name: '연두', bg: '#84cc16', border: '#65a30d', isWhite: false },
+      green:  { name: '초록', bg: '#16a34a', border: '#15803d', isWhite: false },
+      blue:   { name: '파랑', bg: '#2563eb', border: '#1d4ed8', isWhite: false },
+      purple: { name: '보라', bg: '#7e22ce', border: '#6b21a8', isWhite: false },
+      brown:  { name: '갈색', bg: '#78350f', border: '#451a03', isWhite: false },
+      black:  { name: '검은색', bg: '#1e293b', border: '#0f172a', isWhite: false },
+      white:  { name: '흰색', bg: '#ffffff', border: '#cbd5e1', isWhite: true }
+    };
+
+    function createCubeHtml(colorObj, sizeClass = 'w-5 h-5 sm:w-6 sm:h-6', extraClass = '') {
+      const whiteClass = colorObj.isWhite ? 'cube-unit-white' : '';
+      return `<span class="cube-unit ${sizeClass} ${whiteClass} ${extraClass}" style="background-color:${colorObj.bg}; border:1.5px solid ${colorObj.border};"></span>`;
+    }
+
+    // 앱 아이콘과 동일한 보라색 마법 주머니 SVG 생성
+    function createMagicBagSvg(sizeClass = 'w-20 h-20') {
+      return `
+        <svg viewBox="0 0 180 180" class="${sizeClass} inline-block drop-shadow-md" aria-hidden="true">
+          <defs>
+            <linearGradient id="innerBagGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#6d28d9" />
+              <stop offset="100%" stop-color="#3b0764" />
+            </linearGradient>
+            <linearGradient id="innerGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde047" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+          </defs>
+          <!-- 주머니 윗주름 -->
+          <path d="M46 46 C43 28, 60 22, 71 32 C81 20, 99 20, 109 32 C120 22, 137 28, 134 46 Z" fill="#7c3aed" />
+          <!-- 주머니 몸통 -->
+          <path d="M44 62 C12 92, 8 152, 38 170 C60 182, 120 182, 142 170 C172 152, 168 92, 136 62 Z" fill="url(#innerBagGrad)" stroke="#c4b5fd" stroke-width="3.5" />
+          <!-- 황금 조임끈 & 구슬 -->
+          <rect x="42" y="49" width="96" height="14" rx="7" fill="url(#innerGoldGrad)" />
+          <circle cx="90" cy="56" r="8.5" fill="#fef08a" stroke="#d97706" stroke-width="2.5" />
+          <!-- 가운데 물음표 원형 배지 -->
+          <circle cx="90" cy="118" r="28" fill="#ffffff" fill-opacity="0.16" />
+          <text x="90" y="133" text-anchor="middle" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="42" font-weight="900" fill="#fde047">?</text>
+        </svg>
+      `;
+    }
+
+    function renderCupCubes(count, colorObj) {
+      if (count <= 0) return '<span class="text-xs text-slate-400">0개</span>';
+      const tens = Math.floor(count / 10);
+      const ones = count % 10;
+      let html = '<div class="flex flex-wrap items-center justify-center gap-1.5">';
+      for (let r = 0; r < tens; r++) {
+        let rod = '';
+        for (let c = 0; c < 10; c++) rod += createCubeHtml(colorObj, 'w-3.5 h-3.5');
+        html += `<span class="inline-flex items-center gap-0.5 bg-slate-100 px-1.5 py-1 rounded-lg border border-slate-200">${rod}<span class="text-[10px] font-black text-slate-500 ml-0.5">10</span></span>`;
+      }
+      for (let i = 0; i < ones; i++) {
+        html += createCubeHtml(colorObj, 'w-5 h-5');
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderCubeCollection(count, colorObj, options = {}) {
+      const { maxRods = 12, highlightDiffTail = 0, diffColorObj = CUBE_PALETTE.brown, isInteractive = false } = options;
+      if (count <= 0) return '<span class="text-xs text-slate-400">0개</span>';
+      const tens = Math.floor(count / 10);
+      const ones = count % 10;
+      let html = '<div class="flex flex-wrap items-center gap-1.5">';
+      const displayTens = Math.min(tens, maxRods);
+      for (let r = 0; r < displayTens; r++) {
+        let rodCubes = '';
+        for (let c = 0; c < 10; c++) rodCubes += createCubeHtml(colorObj, 'w-3.5 h-3.5 sm:w-4 sm:h-4');
+        html += `<div class="cube-rod">${rodCubes}<span class="text-[10px] font-black text-slate-500 self-center ml-0.5 pr-0.5">10</span></div>`;
+      }
+      if (ones > 0) {
+        let singleCubes = '';
+        const normalOnes = Math.max(0, ones - highlightDiffTail);
+        for (let i = 0; i < normalOnes; i++) singleCubes += createCubeHtml(colorObj, 'w-4 h-4 sm:w-5 sm:h-5');
+        const tailToDraw = Math.min(ones, highlightDiffTail);
+        for (let j = 0; j < tailToDraw; j++) {
+          const isLastDraggable = isInteractive && j === tailToDraw - 1;
+          const dragClass = isLastDraggable ? 'draggable-cube ring-2 ring-amber-400' : '';
+          const dragAttr = isLastDraggable
+            ? `onpointerdown="startCubeDrag(event, { type: 's3_diff_single', colorKey: 'brown', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's3_diff_single', colorKey: 'brown', count: 1 })"`
+            : '';
+          singleCubes += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(diffColorObj, 'w-4 h-4 sm:w-5 sm:h-5')}</span>`;
+        }
+        html += `<div class="inline-flex items-center gap-1 bg-slate-100/90 px-2 py-1 rounded-lg border border-slate-200">${singleCubes}<span class="text-[10px] font-black text-slate-600 ml-0.5">${ones}개</span></div>`;
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function highlightProblemNumbers(text, total, diff) {
+      function isDigitChar(ch) { return ch >= '0' && ch <= '9'; }
+      function isHangulChar(ch) { return ch >= '가' && ch <= '힣'; }
+      function wrapNumberToken(source, numValue, badgeClasses) {
+        const targetStr = String(numValue);
+        const len = targetStr.length;
+        let result = '';
+        let i = 0;
+        while (i < source.length) {
+          if (source[i] === '<') {
+            const closeIdx = source.indexOf('>', i);
+            if (closeIdx !== -1) {
+              result += source.slice(i, closeIdx + 1);
+              i = closeIdx + 1;
+              continue;
+            }
+          }
+          if (source.slice(i, i + len) === targetStr) {
+            const prevChar = i > 0 ? source[i - 1] : '';
+            const nextChar = i + len < source.length ? source[i + len] : '';
+            if (!isDigitChar(prevChar) && !isHangulChar(prevChar) && !isDigitChar(nextChar)) {
+              result += `<span class="inline-block ${badgeClasses} font-black px-2 py-0.5 rounded-lg text-base sm:text-lg mx-0.5">${targetStr}</span>`;
+              i += len;
+              continue;
+            }
+          }
+          result += source[i];
+          i += 1;
+        }
+        return result;
+      }
+      let out = wrapNumberToken(text, total, 'bg-sky-100 text-sky-800 border border-sky-300');
+      out = wrapNumberToken(out, diff, 'bg-amber-100 text-amber-800 border border-amber-300');
+      return out;
+    }
+
+    // =========================================================================
+    // 2. 드래그 앤 드롭 공통 엔진
+    // =========================================================================
+    let activeDrag = null;
+
+    function cleanupDragListeners() {
+      if (activeDrag && activeDrag.ghost) {
+        try { activeDrag.ghost.remove(); } catch (e) {}
+      }
+      document.querySelectorAll('[data-drop-zone]').forEach(el => el.classList.remove('drop-zone-active'));
+      activeDrag = null;
+      window.removeEventListener('pointermove', handleCubeDragMove);
+      window.removeEventListener('pointerup', handleCubeDragEnd);
+      window.removeEventListener('touchmove', handleCubeDragMove);
+      window.removeEventListener('touchend', handleCubeDragEnd);
+    }
+
+    function getClientCoords(e) {
+      if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function startCubeDrag(e, payload) {
+      e.preventDefault();
+      e.stopPropagation();
+      cleanupDragListeners();
+
+      const coords = getClientCoords(e);
+      const colObj = CUBE_PALETTE[payload.colorKey] || CUBE_PALETTE.brown;
+      const ghost = document.createElement('div');
+      ghost.style.position = 'fixed';
+      ghost.style.left = `${coords.x - 18}px`;
+      ghost.style.top = `${coords.y - 18}px`;
+      ghost.style.zIndex = '9999';
+      ghost.style.pointerEvents = 'none';
+      ghost.style.padding = '5px';
+      ghost.style.borderRadius = '10px';
+      ghost.style.background = 'rgba(255,255,255,0.95)';
+      ghost.style.boxShadow = '0 10px 24px rgba(0,0,0,0.22)';
+      ghost.innerHTML = createCubeHtml(colObj, 'w-6 h-6');
+      document.body.appendChild(ghost);
+
+      activeDrag = { payload, ghost, startX: coords.x, startY: coords.y, moved: false };
+      window.addEventListener('pointermove', handleCubeDragMove, { passive: false });
+      window.addEventListener('pointerup', handleCubeDragEnd);
+      window.addEventListener('touchmove', handleCubeDragMove, { passive: false });
+      window.addEventListener('touchend', handleCubeDragEnd);
+    }
+
+    function handleCubeDragMove(e) {
+      if (!activeDrag) return;
+      e.preventDefault();
+      const coords = getClientCoords(e);
+      if (Math.hypot(coords.x - activeDrag.startX, coords.y - activeDrag.startY) > 6) {
+        activeDrag.moved = true;
+      }
+      activeDrag.ghost.style.left = `${coords.x - 18}px`;
+      activeDrag.ghost.style.top = `${coords.y - 18}px`;
+
+      document.querySelectorAll('[data-drop-zone]').forEach(zone => {
+        const rect = zone.getBoundingClientRect();
+        const inside = coords.x >= rect.left - 16 && coords.x <= rect.right + 16 &&
+                       coords.y >= rect.top - 16 && coords.y <= rect.bottom + 16;
+        zone.classList.toggle('drop-zone-active', inside);
+      });
+    }
+
+    function handleCubeDragEnd(e) {
+      if (!activeDrag) return;
+      const coords = getClientCoords(e);
+      const { payload, moved, startY } = activeDrag;
+
+      let matchedZone = null;
+      document.querySelectorAll('[data-drop-zone]').forEach(zone => {
+        const rect = zone.getBoundingClientRect();
+        const inside = coords.x >= rect.left - 24 && coords.x <= rect.right + 24 &&
+                       coords.y >= rect.top - 24 && coords.y <= rect.bottom + 24;
+        if (inside) matchedZone = zone.getAttribute('data-drop-zone');
+      });
+
+      cleanupDragListeners();
+
+      if (!matchedZone && !moved) {
+        if (payload.type === 's1_even_swap') matchedZone = 's1_black_line';
+        else if (payload.type === 's2_diff_cube') matchedZone = 's2_side_plate';
+        else if (payload.type === 's2_plate_return') matchedZone = 's2_main_box';
+        else if (payload.type === 's2_reattach_cube') matchedZone = 's2_black_line';
+        else if (payload.type === 's3_diff_single') matchedZone = 's3_side_plate';
+        else if (payload.type === 's3_reattach_single') matchedZone = 's3_more_box';
+        else if (payload.type === 'bag_reattach') matchedZone = 'more_cup';
+        else if (payload.type === 'bag_trim_fill') matchedZone = 'less_cup';
+      }
+
+      if (!matchedZone && payload.type === 's1_even_swap' && coords.y < startY - 12) {
+        matchedZone = 's1_black_line';
+      }
+
+      if (matchedZone) processCubeDrop(payload, matchedZone);
+    }
+
+    function processCubeDrop(payload, zoneName) {
+      if (payload.type === 's1_even_swap' && zoneName === 's1_black_line') {
+        const needSwap = s1Problem.evenDiff / 2;
+        if (s1EvenMovedCount < needSwap) {
+          playSoundEffect('snap');
+          s1EvenMovedCount += 1;
+          renderApp1();
+        }
+      } else if (payload.type === 's2_diff_cube' && zoneName === 's2_side_plate') {
+        if (s2RemovedCount < s2Problem.total - 2) {
+          playSoundEffect('snap');
+          s2RemovedCount += 1;
+          s2TestFeedback = '';
+          renderApp1();
+        }
+      } else if (payload.type === 's2_plate_return' && zoneName === 's2_main_box') {
+        if (s2RemovedCount > 0 && !s2SplitDone) {
+          playSoundEffect('snap');
+          s2RemovedCount -= 1;
+          s2TestFeedback = '';
+          renderApp1();
+        }
+      } else if (payload.type === 's2_reattach_cube' && zoneName === 's2_more_box') {
+        const p2 = s2Problem;
+        if (s2ReattachedCount < p2.diff) {
+          playSoundEffect('snap');
+          s2ReattachedCount += 1;
+          s2TargetFeedback = '';
+          if (s2ReattachedCount >= p2.diff) {
+            s2Reattached = true;
+            playSoundEffect('fanfare');
+          }
+          renderApp1();
+        }
+      } else if (payload.type === 's2_reattach_cube' && zoneName === 's2_less_box') {
+        const p2 = s2Problem;
+        playSoundEffect('wrong');
+        s2TargetFeedback = `🤔 어? <strong>${p2.lessName}</strong>에 꽂으면 <strong>${p2.lessName}</strong>이 더 많아져요! 문제에서 <strong>${p2.moreName}</strong>이 더 많다고 했어요.`;
+        renderApp1();
+      } else if (payload.type === 's3_diff_single' && zoneName === 's3_side_plate') {
+        if (s3RemovedCount < s3Problem.diff) {
+          playSoundEffect('snap');
+          s3RemovedCount += 1;
+          renderApp1();
+        }
+      } else if (payload.type === 's3_reattach_single' && zoneName === 's3_more_box') {
+        if (s3ReattachedCount < s3Problem.diff) {
+          playSoundEffect('snap');
+          s3ReattachedCount += 1;
+          s3TargetFeedback = '';
+          renderApp1();
+        }
+      } else if (payload.type === 's3_reattach_single' && zoneName === 's3_less_box') {
+        const p = s3Problem;
+        playSoundEffect('wrong');
+        s3TargetFeedback = `🤔 어? <strong>${p.lessName}</strong>에 꽂으면 <strong>${p.lessName}</strong>이 더 많아져요! 문제에서 <strong>${p.moreName}</strong>이 더 많다고 했어요.`;
+        renderApp1();
+      } else if (payload.type === 'bag_reattach' && zoneName === 'more_cup') {
+        doBagReattachOne();
+      } else if (payload.type === 'bag_trim_fill' && zoneName === 'less_cup') {
+        doBagTrimFillOne();
+      }
+    }
+
+    // =========================================================================
+    // 3. 홈 화면 & 화면 전환
+    // =========================================================================
+    function goHome() {
+      playSoundEffect('click');
+      stopSpokenPrompt();
+      cleanupDragListeners();
+      currentScreen = 'home';
+      document.getElementById('headerSubtitle').textContent = '오늘은 어떤 비밀 놀이를 해볼까요?';
+      renderHome();
+    }
+
+    function openScreen(screenName) {
+      playSoundEffect('click');
+      stopSpokenPrompt();
+      cleanupDragListeners();
+      currentScreen = screenName;
+      if (screenName === 'cubes') {
+        document.getElementById('headerSubtitle').textContent = '홀수 칼막힘 탈출! 큐브 반반 대작전';
+        renderApp1();
+      } else if (screenName === 'bag') {
+        document.getElementById('headerSubtitle').textContent = '깜깜이 마법 주머니 컵 나누기!';
+        renderApp2();
+      }
+    }
+
+    function renderHome() {
+      const root = document.getElementById('appRoot');
+      root.innerHTML = `
+        <div class="p-5 sm:p-7 space-y-6 pop-in">
+          <div class="text-center space-y-1.5">
+            <span class="inline-block bg-amber-100 text-amber-900 text-xs font-black px-3 py-1 rounded-full">
+              🎮 두 가지 신나는 놀이 중 하나를 골라봐요!
+            </span>
+            <h2 class="font-jua text-2xl sm:text-3xl text-slate-800">합과 차 반반 대작전!</h2>
+            <p class="text-xs sm:text-sm font-bold text-slate-500">
+              큐브를 뚝 자르며 비밀을 찾는 놀이와 깜깜한 주머니 속을 추리하는 놀이 중 먼저 하고 싶은 걸 눌러보세요.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button type="button" onclick="openScreen('cubes')" class="group text-left p-5 rounded-3xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-indigo-50/70 hover:border-sky-400 hover:shadow-lg active:scale-99 transition flex flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <span class="inline-block bg-sky-500 text-white text-xs font-black px-3 py-0.5 rounded-full">놀이 1 · 1·2·3단계 미션</span>
+                <h3 class="font-jua text-xl sm:text-2xl text-slate-800">🔪 큐브 반반 대작전!</h3>
+                <p class="text-xs sm:text-sm font-bold text-slate-600 leading-relaxed">
+                  짝수는 쓱 잘리고 홀수는 한가운데 딱 걸려요! 비밀 큐브로 탈출 비법을 찾고 87개 보스 문제도 깨봐요.
+                </p>
+              </div>
+              <div class="font-jua text-sm text-sky-700 group-hover:translate-x-1 transition-transform">
+                큐브 대작전 출동 👉
+              </div>
+            </button>
+
+            <button type="button" onclick="openScreen('bag')" class="group text-left p-5 rounded-3xl border-2 border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50/70 hover:border-violet-400 hover:shadow-lg active:scale-99 transition flex flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-block bg-violet-600 text-white text-xs font-black px-3 py-0.5 rounded-full">놀이 2 · 작전 &amp; 컵 추리</span>
+                  ${createMagicBagSvg('w-12 h-12')}
+                </div>
+                <h3 class="font-jua text-xl sm:text-2xl text-slate-800">깜깜이 마법 주머니!</h3>
+                <p class="text-xs sm:text-sm font-bold text-slate-600 leading-relaxed">
+                  안이 안 보이는 주머니 속 큐브를 내 작전으로 반반 나눠요! 어느 컵에 넣을지도 내가 직접 골라봐요.
+                </p>
+              </div>
+              <div class="font-jua text-sm text-violet-700 group-hover:translate-x-1 transition-transform">
+                마법 주머니 열기 👉
+              </div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. 앱 1: 왜 차이를 먼저 뺄까? (1·2·3단계)
+    // =========================================================================
+    const stage1Problems = [
+      { label: '기본 비교 (짝수 8 vs 홀수 7)', evenTotal: 8, evenDiff: 2, oddTotal: 7, oddDiff: 3, moreColorKey: 'black', lessColorKey: 'white', moreName: '검은색', lessName: '흰색', unit: '개' },
+      { label: '차이 4 비교 (짝수 10 vs 홀수 9)', evenTotal: 10, evenDiff: 4, oddTotal: 9, oddDiff: 5, moreColorKey: 'red', lessColorKey: 'blue', moreName: '빨간색', lessName: '파란색', unit: '개' },
+      { label: '작은 수 비교 (짝수 6 vs 홀수 5)', evenTotal: 6, evenDiff: 2, oddTotal: 5, oddDiff: 3, moreColorKey: 'green', lessColorKey: 'yellow', moreName: '초록색', lessName: '노란색', unit: '개' },
+      { label: '차이 4 홀수 비교 (짝수 12 vs 홀수 11)', evenTotal: 12, evenDiff: 4, oddTotal: 11, oddDiff: 3, moreColorKey: 'purple', lessColorKey: 'orange', moreName: '보라색', lessName: '주황색', unit: '개' },
+      { label: '차이 8 큰 짝수 비교 (짝수 16 vs 홀수 13)', evenTotal: 16, evenDiff: 8, oddTotal: 13, oddDiff: 5, moreColorKey: 'blue', lessColorKey: 'yellow', moreName: '파란색', lessName: '노란색', unit: '개' }
+    ];
+
+    const stage2Problems = [
+      { label: '합 7 · 차이 3', total: 7, diff: 3, moreColorKey: 'black', lessColorKey: 'white', moreName: '검은색', lessName: '흰색', unit: '개' },
+      { label: '합 9 · 차이 3', total: 9, diff: 3, moreColorKey: 'red', lessColorKey: 'blue', moreName: '빨간색', lessName: '파란색', unit: '개' },
+      { label: '합 11 · 차이 5', total: 11, diff: 5, moreColorKey: 'green', lessColorKey: 'yellow', moreName: '초록색', lessName: '노란색', unit: '개' },
+      { label: '합 9 · 차이 5', total: 9, diff: 5, moreColorKey: 'orange', lessColorKey: 'purple', moreName: '주황색', lessName: '보라색', unit: '개' }
+    ];
+
+    const stage3Problems = [
+      { tag: '드디어 87개 복수전!', icon: '⚫', unit: '개', moreName: '검은색 바둑돌', lessName: '흰색 바둑돌', moreColorKey: 'black', lessColorKey: 'white', total: 87, diff: 5, text: '흰색 바둑돌과 검은색 바둑돌이 합쳐서 87개 있고, 검은색 바둑돌이 5개 더 많습니다. 각각 몇 개일까요?' },
+      { tag: '차이 4 실전 문제', icon: '🟦', unit: '개', moreName: '파란 블록', lessName: '노란 블록', moreColorKey: 'blue', lessColorKey: 'yellow', total: 68, diff: 4, text: '파란 블록과 노란 블록이 모두 68개 있고, 파란 블록이 4개 더 많습니다. 각각 몇 개일까요?' },
+      { tag: '차이 8 실전 짝수 문제', icon: '🟧', unit: '개', moreName: '주황 블록', lessName: '연두 블록', moreColorKey: 'orange', lessColorKey: 'lime', total: 64, diff: 8, text: '주황 블록과 연두 블록이 모두 64개 있고, 주황 블록이 8개 더 많습니다. 각각 몇 개일까요?' },
+      { tag: '실전 연습 1 (차이 3)', icon: '🖍️', unit: '자루', moreName: '빨간 색연필', lessName: '파란 색연필', moreColorKey: 'red', lessColorKey: 'blue', total: 59, diff: 3, text: '빨간 색연필과 파란 색연필이 모두 59자루 있고, 빨간색이 3자루 더 많습니다. 각각 몇 자루일까요?' },
+      { tag: '실전 연습 2 (차이 5)', icon: '🔮', unit: '개', moreName: '초록 구슬', lessName: '노란 구슬', moreColorKey: 'green', lessColorKey: 'yellow', total: 77, diff: 5, text: '초록 구슬과 노란 구슬이 모두 77개 있고, 초록 구슬이 5개 더 많습니다. 각각 몇 개일까요?' }
+    ];
+
+    function pickRandomIndex(poolLength, currentIdx) {
+      if (poolLength <= 1) return 0;
+      const candidates = [];
+      for (let i = 0; i < poolLength; i++) {
+        if (i !== currentIdx) candidates.push(i);
+      }
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    let activeStage1Tab = 1;
+
+    let s1ProblemIndex = 0;
+    let s1Problem = { ...stage1Problems[0] };
+    let s1EvenCutDone = false;
+    let s1EvenMovedCount = 0;
+    let s1EvenConfirmed = false;
+    let s1EvenGuessMore = '';
+    let s1EvenGuessLess = '';
+    let s1EvenGuessFeedback = '';
+    let s1EvenShowPrevCubes = false;
+    let s1OddCutAttempted = false;
+
+    let s2ProblemIndex = 0;
+    let s2Problem = { ...stage2Problems[0] };
+    let s2RemovedCount = 0;
+    let s2TestFeedback = '';
+    let s2SplitDone = false;
+    let s2ReattachedCount = 0;
+    let s2Reattached = false;
+    let s2TargetFeedback = '';
+    let s2AnswerSolved = false;
+    let s2GuessMore = '';
+    let s2GuessLess = '';
+    let s2GuessFeedback = '';
+    let s2ShowPrevCubes = false;
+
+    let s3Index = 0;
+    let s3Problem = { ...stage3Problems[0] };
+    let s3Step = 0;
+    let s3RemovedCount = 0;
+    let s3ReattachedCount = 0;
+    let s3TargetFeedback = '';
+    let s3AnswerSolved = false;
+    let s3GuessMore = '';
+    let s3GuessLess = '';
+    let s3GuessFeedback = '';
+    let s3ShowPrevCubes = false;
+
+    function switchStageInApp1(stage) {
+      playSoundEffect('click');
+      stopSpokenPrompt();
+      cleanupDragListeners();
+      activeStage1Tab = stage;
+      renderApp1();
+    }
+
+    function randomizeStage1Problem(stageNum) {
+      playSoundEffect('click');
+      stopSpokenPrompt();
+      cleanupDragListeners();
+      if (stageNum === 1) {
+        s1ProblemIndex = pickRandomIndex(stage1Problems.length, s1ProblemIndex);
+        s1Problem = { ...stage1Problems[s1ProblemIndex] };
+        s1EvenCutDone = false;
+        s1EvenMovedCount = 0;
+        s1EvenConfirmed = false;
+        s1EvenGuessMore = '';
+        s1EvenGuessLess = '';
+        s1EvenGuessFeedback = '';
+        s1EvenShowPrevCubes = false;
+        s1OddCutAttempted = false;
+      } else if (stageNum === 2) {
+        s2ProblemIndex = pickRandomIndex(stage2Problems.length, s2ProblemIndex);
+        s2Problem = { ...stage2Problems[s2ProblemIndex] };
+        s2RemovedCount = 0;
+        s2TestFeedback = '';
+        s2SplitDone = false;
+        s2ReattachedCount = 0;
+        s2Reattached = false;
+        s2TargetFeedback = '';
+        s2AnswerSolved = false;
+        s2GuessMore = '';
+        s2GuessLess = '';
+        s2GuessFeedback = '';
+        s2ShowPrevCubes = false;
+      } else {
+        s3Index = pickRandomIndex(stage3Problems.length, s3Index);
+        s3Problem = { ...stage3Problems[s3Index] };
+        s3Step = 0;
+        s3RemovedCount = 0;
+        s3ReattachedCount = 0;
+        s3TargetFeedback = '';
+        s3AnswerSolved = false;
+        s3GuessMore = '';
+        s3GuessLess = '';
+        s3GuessFeedback = '';
+        s3ShowPrevCubes = false;
+      }
+      renderApp1();
+    }
+
+    function submitStage1EvenAnswerGuess() {
+      const p1 = s1Problem;
+      const evenHalf = p1.evenTotal / 2;
+      const evenSwapAmount = p1.evenDiff / 2;
+      const largeAns = evenHalf + evenSwapAmount;
+      const smallAns = evenHalf - evenSwapAmount;
+      const moreEl = document.getElementById('s1EvenGuessMoreInput');
+      const lessEl = document.getElementById('s1EvenGuessLessInput');
+      s1EvenGuessMore = moreEl ? moreEl.value : s1EvenGuessMore;
+      s1EvenGuessLess = lessEl ? lessEl.value : s1EvenGuessLess;
+      const gMore = parseInt(s1EvenGuessMore, 10);
+      const gLess = parseInt(s1EvenGuessLess, 10);
+
+      if (isNaN(gMore) || isNaN(gLess)) {
+        playSoundEffect('wrong');
+        s1EvenGuessFeedback = `<strong>${p1.moreName}</strong>과 <strong>${p1.lessName}</strong> 각각 몇 ${p1.unit}인지 숫자를 모두 적어보세요!`;
+        renderApp1();
+        return;
+      }
+
+      if (gMore === largeAns && gLess === smallAns) {
+        playSoundEffect('fanfare');
+        s1EvenConfirmed = true;
+        s1EvenGuessFeedback = '';
+      } else if (gMore + gLess !== p1.evenTotal) {
+        playSoundEffect('wrong');
+        s1EvenGuessFeedback = `합쳐서 <strong>${p1.evenTotal}${p1.unit}</strong>가 되어야 해요! (지금 입력한 합: ${gMore + gLess}${p1.unit})`;
+      } else {
+        playSoundEffect('wrong');
+        s1EvenGuessFeedback = `합은 <strong>${p1.evenTotal}${p1.unit}</strong>이지만, <strong>${p1.moreName}</strong>이 <strong>${p1.lessName}</strong>보다 <strong>${p1.evenDiff}${p1.unit}</strong> 더 많게 맞춰 보세요!`;
+      }
+      renderApp1();
+    }
+
+    function submitStage2AnswerGuess() {
+      const p2 = s2Problem;
+      const smallAns = (p2.total - p2.diff) / 2;
+      const largeAns = smallAns + p2.diff;
+      const moreEl = document.getElementById('s2GuessMoreInput');
+      const lessEl = document.getElementById('s2GuessLessInput');
+      s2GuessMore = moreEl ? moreEl.value : s2GuessMore;
+      s2GuessLess = lessEl ? lessEl.value : s2GuessLess;
+      const gMore = parseInt(s2GuessMore, 10);
+      const gLess = parseInt(s2GuessLess, 10);
+
+      if (isNaN(gMore) || isNaN(gLess)) {
+        playSoundEffect('wrong');
+        s2GuessFeedback = `<strong>${p2.moreName}</strong>과 <strong>${p2.lessName}</strong> 각각 몇 ${p2.unit}인지 숫자를 모두 적어보세요!`;
+        renderApp1();
+        return;
+      }
+
+      if (gMore === largeAns && gLess === smallAns) {
+        playSoundEffect('fanfare');
+        s2AnswerSolved = true;
+        s2GuessFeedback = '';
+      } else if (gMore + gLess !== p2.total) {
+        playSoundEffect('wrong');
+        s2GuessFeedback = `합쳐서 <strong>${p2.total}${p2.unit}</strong>가 되어야 해요! (지금 입력한 합: ${gMore + gLess}${p2.unit})`;
+      } else {
+        playSoundEffect('wrong');
+        s2GuessFeedback = `합은 <strong>${p2.total}${p2.unit}</strong>이지만, <strong>${p2.moreName}</strong>이 <strong>${p2.lessName}</strong>보다 <strong>${p2.diff}${p2.unit}</strong> 더 많게 맞춰 보세요!`;
+      }
+      renderApp1();
+    }
+
+    function submitStage3AnswerGuess() {
+      const p = s3Problem;
+      const smallAns = (p.total - p.diff) / 2;
+      const largeAns = smallAns + p.diff;
+      const moreEl = document.getElementById('s3GuessMoreInput');
+      const lessEl = document.getElementById('s3GuessLessInput');
+      s3GuessMore = moreEl ? moreEl.value : s3GuessMore;
+      s3GuessLess = lessEl ? lessEl.value : s3GuessLess;
+      const gMore = parseInt(s3GuessMore, 10);
+      const gLess = parseInt(s3GuessLess, 10);
+
+      if (isNaN(gMore) || isNaN(gLess)) {
+        playSoundEffect('wrong');
+        s3GuessFeedback = `<strong>${p.moreName}</strong>과 <strong>${p.lessName}</strong> 각각 몇 ${p.unit}인지 숫자를 모두 적어보세요!`;
+        renderApp1();
+        return;
+      }
+
+      if (gMore === largeAns && gLess === smallAns) {
+        playSoundEffect('fanfare');
+        s3AnswerSolved = true;
+        s3GuessFeedback = '';
+      } else if (gMore + gLess !== p.total) {
+        playSoundEffect('wrong');
+        s3GuessFeedback = `합쳐서 <strong>${p.total}${p.unit}</strong>가 되어야 해요! (지금 입력한 합: ${gMore + gLess}${p.unit})`;
+      } else {
+        playSoundEffect('wrong');
+        s3GuessFeedback = `합은 <strong>${p.total}${p.unit}</strong>이지만, <strong>${p.moreName}</strong>이 <strong>${p.lessName}</strong>보다 <strong>${p.diff}${p.unit}</strong> 더 많게 맞춰 보세요!`;
+      }
+      renderApp1();
+    }
+
+    function renderComparisonSummaryCard(p, smallAns, largeAns, activeKey = null) {
+      const evenTotal = p.total - p.diff;
+      const canYohanDiv = p.total % 2 === 0;
+      const yohanHalf = p.total / 2;
+      const yohanSwap = p.diff / 2;
+      const fillExpanded = p.total + p.diff;
+      const fillHalf = fillExpanded / 2;
+
+      const yohanSummary = canYohanDiv
+        ? `① 반 나누기: ${p.total} ÷ 2 = ${yohanHalf}, ${yohanHalf}<br/>② 차이 절반(${p.diff}÷2=${yohanSwap}) 옮기기 → <strong>${largeAns}${p.unit}, ${smallAns}${p.unit}</strong>`
+        : `① 반 나누기 시도: ${p.total}은 홀수라 한가운데 걸림 💥<br/>② 홀수에선 반 먼저 자르기가 막혀요!`;
+
+      const universalSummary = `① 차이(${p.diff}) 먼저 빼기: ${p.total} - ${p.diff} = ${evenTotal} (짝수)<br/>② 반 나누고 차이(${p.diff}) 더하기 → <strong>${largeAns}${p.unit}, ${smallAns}${p.unit}</strong>`;
+      const fillSummary = `① 차이(${p.diff})만큼 채워 짝수 만들기: ${p.total} + ${p.diff} = ${fillExpanded}<br/>② 반(${fillHalf}) 나눈 뒤 채운 ${p.diff} 덜어내기 → <strong>${largeAns}${p.unit}, ${smallAns}${p.unit}</strong>`;
+
+      return `
+        <div class="bg-white border-2 border-indigo-200 rounded-2xl p-4 space-y-3 shadow-2xs pop-in text-left">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-black text-indigo-900">📊 세 가지 작전 비교표 (${p.total}${p.unit}, 차이 ${p.diff}${p.unit})</span>
+            <span class="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">정답 일치 확인!</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div class="p-3 rounded-xl border ${activeKey === 'yohan' ? 'border-emerald-400 bg-emerald-50/80 ring-2 ring-emerald-200' : 'border-slate-200 bg-slate-50/70'} space-y-1">
+              <div class="font-jua text-sm text-emerald-900">✂️ 1. 요한이 방식</div>
+              <p class="font-bold text-slate-700 leading-relaxed">${yohanSummary}</p>
+            </div>
+            <div class="p-3 rounded-xl border ${activeKey === 'universal' ? 'border-violet-400 bg-violet-50/80 ring-2 ring-violet-200' : 'border-slate-200 bg-slate-50/70'} space-y-1">
+              <div class="font-jua text-sm text-indigo-900">🔑 2. 만능 방식</div>
+              <p class="font-bold text-slate-700 leading-relaxed">${universalSummary}</p>
+            </div>
+            <div class="p-3 rounded-xl border ${activeKey === 'fill' ? 'border-amber-400 bg-amber-50/80 ring-2 ring-amber-200' : 'border-slate-200 bg-slate-50/70'} space-y-1">
+              <div class="font-jua text-sm text-amber-900">➕ 3. 채우기 작전</div>
+              <p class="font-bold text-slate-700 leading-relaxed">${fillSummary}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderApp1() {
+      const root = document.getElementById('appRoot');
+      const navHtml = `
+        <nav class="bg-sky-50/90 px-3 py-3 border-b border-sky-100 grid grid-cols-3 gap-2">
+          ${[1, 2, 3].map(num => {
+            const labels = { 1: '원래대로 반 자르기', 2: '스스로 찾아보기', 3: '87개 실전 도전!' };
+            const active = activeStage1Tab === num;
+            return `
+              <button type="button" onclick="switchStageInApp1(${num})" class="py-2 px-2 rounded-2xl font-jua text-xs sm:text-sm transition flex flex-col items-center justify-center gap-0.5 ${active ? 'bg-sky-500 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-sky-100'}">
+                <span class="text-[11px] opacity-90">${num}단계</span>
+                <span>${labels[num]}</span>
+              </button>
+            `;
+          }).join('')}
+        </nav>
+      `;
+
+      let stageBodyHtml = '';
+
+      if (activeStage1Tab === 1) {
+        const p1 = s1Problem;
+        const moreCol = CUBE_PALETTE[p1.moreColorKey] || CUBE_PALETTE.black;
+        const lessCol = CUBE_PALETTE[p1.lessColorKey] || CUBE_PALETTE.white;
+        const evenHalf = p1.evenTotal / 2;
+        const evenSwapAmount = p1.evenDiff / 2;
+        const s1EvenSwapDone = s1EvenMovedCount >= evenSwapAmount;
+        const currentLargeCount = evenHalf + s1EvenMovedCount;
+        const currentSmallCount = evenHalf - s1EvenMovedCount;
+        const labelWidthClass1 = 'w-28 sm:w-32 shrink-0 text-right pr-1';
+
+        let evenVisualHtml = '';
+        if (!s1EvenCutDone) {
+          let cubes = '';
+          for (let i = 0; i < p1.evenTotal; i++) {
+            const isMid = i === evenHalf;
+            cubes += `${isMid ? '<span class="w-1 h-8 bg-rose-400 rounded-full mx-1 animate-pulse"></span>' : ''}${createCubeHtml(i < evenHalf ? moreCol : lessCol, 'w-6 h-6 sm:w-7 sm:h-7')}`;
+          }
+          evenVisualHtml = `
+            <div class="flex items-center justify-center gap-1 py-2 flex-wrap">${cubes}</div>
+            <button type="button" onclick="playSoundEffect('sliceOk'); s1EvenCutDone=true; renderApp1();" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-jua text-base rounded-xl shadow-sm transition">
+              ✂️ 요한이 원래 방법대로 정중앙 반 자르기!
+            </button>
+          `;
+        } else if (!s1EvenSwapDone) {
+          let topCubes = '';
+          for (let i = 0; i < currentLargeCount; i++) {
+            const isAdded = i >= evenHalf;
+            topCubes += createCubeHtml(isAdded ? lessCol : moreCol, 'w-6 h-6 sm:w-7 sm:h-7 ' + (isAdded ? 'snap-pop' : ''));
+          }
+          let bottomCubes = '';
+          for (let i = 0; i < currentSmallCount; i++) {
+            const isLastDraggable = i === currentSmallCount - 1;
+            const dragClass = isLastDraggable ? 'draggable-cube ring-2 ring-amber-400 animate-bounce' : '';
+            const dragAttr = isLastDraggable
+              ? `onpointerdown="startCubeDrag(event, { type: 's1_even_swap', colorKey: '${p1.lessColorKey}', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's1_even_swap', colorKey: '${p1.lessColorKey}', count: 1 })"`
+              : '';
+            bottomCubes += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(lessCol, 'w-6 h-6 sm:w-7 sm:h-7')}</span>`;
+          }
+          const currentDiff1 = currentLargeCount - currentSmallCount;
+          evenVisualHtml = `
+            <div class="bg-white p-3 rounded-xl border border-emerald-200 flex items-center gap-2.5">
+              <div class="flex-1 min-w-0 space-y-2">
+                <div data-drop-zone="s1_black_line" class="flex items-center gap-1.5 p-2.5 rounded-xl bg-emerald-50/50 border-2 border-dashed border-emerald-300 overflow-x-auto transition">
+                  <span class="text-xs font-black text-slate-600 ${labelWidthClass1}">${p1.moreName} 줄 (${currentLargeCount}개):</span>
+                  <div class="flex flex-wrap items-center gap-1.5 flex-1">${topCubes}</div>
+                </div>
+                <div class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 overflow-x-auto">
+                  <span class="text-xs font-black text-slate-600 ${labelWidthClass1}">${p1.lessName} 줄 (${currentSmallCount}개):</span>
+                  <div class="flex flex-wrap items-center gap-1.5 flex-1">${bottomCubes}</div>
+                </div>
+              </div>
+              <div class="shrink-0">
+                <div class="px-2.5 py-2 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white text-center">
+                  <span class="block text-[10px] font-bold opacity-90">현재 차이</span>
+                  <span class="font-jua text-base sm:text-lg leading-none">${currentDiff1}${p1.unit}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (!s1EvenConfirmed) {
+          let topCubes = '';
+          for (let i = 0; i < currentLargeCount; i++) topCubes += createCubeHtml(moreCol, 'w-6 h-6 sm:w-7 sm:h-7 snap-pop');
+          let bottomCubes = '';
+          for (let i = 0; i < currentSmallCount; i++) bottomCubes += createCubeHtml(lessCol, 'w-6 h-6 sm:w-7 sm:h-7');
+          const finalDiff1 = currentLargeCount - currentSmallCount;
+          evenVisualHtml = `
+            <div class="bg-white p-3.5 rounded-xl border-2 border-emerald-300 space-y-3 pop-in text-center">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-jua text-base sm:text-lg text-emerald-900">
+                  🎯 다 옮겼어요! 이제 각각 몇 ${p1.unit}일까요?
+                </div>
+                <button type="button" onclick="s1EvenShowPrevCubes=!s1EvenShowPrevCubes; playSoundEffect('click'); renderApp1();" class="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-jua text-xs rounded-xl transition">
+                  ${s1EvenShowPrevCubes ? '🙈 이전에 옮긴 거 숨기기' : '👀 이전에 옮긴 거 보여주기'}
+                </button>
+              </div>
+              ${s1EvenShowPrevCubes ? `
+                <div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 flex items-center gap-2.5 text-left pop-in">
+                  <div class="flex-1 min-w-0 space-y-2">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-black text-slate-600 ${labelWidthClass1}">${p1.moreName} 줄:</span>
+                      <div class="flex flex-wrap items-center gap-1.5 flex-1">${topCubes}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-black text-slate-600 ${labelWidthClass1}">${p1.lessName} 줄:</span>
+                      <div class="flex flex-wrap items-center gap-1.5 flex-1">${bottomCubes}</div>
+                    </div>
+                  </div>
+                  <div class="shrink-0">
+                    <div class="px-2.5 py-2 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white text-center">
+                      <span class="block text-[10px] font-bold opacity-90">현재 차이</span>
+                      <span class="font-jua text-base sm:text-lg leading-none">${finalDiff1}${p1.unit}</span>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+              <p class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">
+                합쳐서 <strong>${p1.evenTotal}${p1.unit}</strong>이고, <strong>${p1.moreName}</strong>이 <strong>${p1.evenDiff}${p1.unit}</strong> 더 많도록 직접 적어 확인해 보세요!
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-2.5">
+                <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-emerald-50/70 px-3 py-1.5 rounded-xl border border-emerald-200">
+                  <span>${p1.moreName}:</span>
+                  <input type="number" inputmode="numeric" id="s1EvenGuessMoreInput" value="${s1EvenGuessMore}" placeholder="?" class="w-16 px-2 py-1 rounded-lg border-2 border-emerald-300 text-center font-jua text-base focus:outline-none focus:border-emerald-500" />
+                  <span>${p1.unit}</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-emerald-50/70 px-3 py-1.5 rounded-xl border border-emerald-200">
+                  <span>${p1.lessName}:</span>
+                  <input type="number" inputmode="numeric" id="s1EvenGuessLessInput" value="${s1EvenGuessLess}" placeholder="?" class="w-16 px-2 py-1 rounded-lg border-2 border-emerald-300 text-center font-jua text-base focus:outline-none focus:border-emerald-500" />
+                  <span>${p1.unit}</span>
+                </label>
+              </div>
+              <button type="button" onclick="submitStage1EvenAnswerGuess()" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-jua text-base rounded-xl shadow transition">
+                ✅ 내가 찾은 개수 맞는지 확인하기!
+              </button>
+              ${s1EvenGuessFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2">${s1EvenGuessFeedback}</div>` : ''}
+            </div>
+          `;
+        } else {
+          let topCubes = '';
+          for (let i = 0; i < currentLargeCount; i++) topCubes += createCubeHtml(moreCol, 'w-6 h-6 sm:w-7 sm:h-7 snap-pop');
+          let bottomCubes = '';
+          for (let i = 0; i < currentSmallCount; i++) bottomCubes += createCubeHtml(lessCol, 'w-6 h-6 sm:w-7 sm:h-7');
+          const finalDiff1 = currentLargeCount - currentSmallCount;
+          evenVisualHtml = `
+            <div class="bg-white p-3 rounded-xl border border-emerald-200 flex items-center gap-2.5 pop-in">
+              <div class="flex-1 min-w-0 space-y-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-black text-slate-600 ${labelWidthClass1}">${p1.moreName} ${currentLargeCount}:</span>
+                  <div class="flex flex-wrap items-center gap-1.5 flex-1">${topCubes}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-black text-slate-600 ${labelWidthClass1}">${p1.lessName} ${currentSmallCount}:</span>
+                  <div class="flex flex-wrap items-center gap-1.5 flex-1">${bottomCubes}</div>
+                </div>
+              </div>
+              <div class="shrink-0">
+                <div class="px-2.5 py-2 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white text-center">
+                  <span class="block text-[10px] font-bold opacity-90">현재 차이</span>
+                  <span class="font-jua text-base sm:text-lg leading-none">${finalDiff1}${p1.unit}</span>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs font-black text-emerald-700 text-center">
+              ✅ 짝수는 반으로 딱 잘려서 <strong>${currentLargeCount}${p1.unit}, ${currentSmallCount}${p1.unit}</strong> 대성공!
+            </p>
+          `;
+        }
+
+        const oddMidIndex = Math.floor(p1.oddTotal / 2);
+        let oddCubes = '';
+        for (let i = 0; i < p1.oddTotal; i++) {
+          const isMiddleCube = i === oddMidIndex;
+          oddCubes += `
+            <div class="relative inline-flex flex-col items-center">
+              ${isMiddleCube ? `<span class="text-[11px] font-black text-rose-600 mb-0.5 ${s1OddCutAttempted ? 'animate-bounce' : ''}">▼</span>` : '<span class="text-[11px] opacity-0 mb-0.5">▼</span>'}
+              <span class="${isMiddleCube && s1OddCutAttempted ? 'ring-2 ring-rose-500 rounded-md shake-gentle' : ''}">${createCubeHtml(i <= oddMidIndex ? moreCol : lessCol, 'w-6 h-6 sm:w-7 sm:h-7')}</span>
+            </div>
+          `;
+        }
+
+        stageBodyHtml = `
+          <div class="space-y-4 pop-in">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5">
+              <span class="text-xs font-black text-slate-700">📌 1단계 문제: ${p1.label}</span>
+              <button type="button" onclick="randomizeStage1Problem(1)" class="px-3 py-1 bg-sky-500 hover:bg-sky-600 text-white font-jua text-xs rounded-xl transition">
+                🎲 1단계 랜덤 문제
+              </button>
+            </div>
+
+            <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black bg-emerald-200 text-emerald-900 px-2.5 py-0.5 rounded-full">짝수일 때 성공!</span>
+                <span class="text-xs font-bold text-emerald-700">반으로 딱 갈라짐!</span>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 rounded-xl px-3 py-2 border border-emerald-200 leading-relaxed">
+                "${p1.moreName}과 ${p1.lessName} 큐브가 합쳐서 <span class="inline-block bg-emerald-100 text-emerald-800 border border-emerald-300 font-black px-2 py-0.5 rounded-lg">${p1.evenTotal}${p1.unit}</span>이고, <strong>${p1.moreName}</strong>이 <span class="inline-block bg-amber-100 text-amber-800 border border-amber-300 font-black px-2 py-0.5 rounded-lg">${p1.evenDiff}${p1.unit}</span> 더 많아요. 각각 몇 ${p1.unit}일까요?"
+              </p>
+              ${evenVisualHtml}
+            </div>
+
+            <div class="bg-rose-50/80 border border-rose-200 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black bg-rose-200 text-rose-900 px-2.5 py-0.5 rounded-full">홀수일 때 벽 만남!</span>
+                <span class="text-xs font-bold text-rose-700">어? 한가운데 걸려!</span>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 rounded-xl px-3 py-2 border border-rose-200 leading-relaxed">
+                "${p1.moreName}과 ${p1.lessName} 큐브가 합쳐서 <span class="inline-block bg-rose-100 text-rose-700 border border-rose-300 font-black px-2 py-0.5 rounded-lg">${p1.oddTotal}${p1.unit}</span>이고, <strong>${p1.moreName}</strong>이 <span class="inline-block bg-amber-100 text-amber-800 border border-amber-300 font-black px-2 py-0.5 rounded-lg">${p1.oddDiff}${p1.unit}</span> 더 많아요. 각각 몇 ${p1.unit}일까요?"
+              </p>
+              <div class="flex items-end justify-center gap-1 py-1 flex-wrap">${oddCubes}</div>
+              <button type="button" onclick="playSoundEffect('blocked'); s1OddCutAttempted=true; renderApp1(); speakPrompt('꽝! 한가운데에 칼이 걸려서 안 잘려요!');" class="w-full py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-jua text-base rounded-xl shadow-sm transition">
+                🔪 홀수 ${p1.oddTotal}${p1.unit}도 똑같이 정중앙 반 자르기!
+              </button>
+              ${s1OddCutAttempted ? `
+                <div class="bg-white border border-rose-300 rounded-xl p-3 text-center space-y-2 pop-in">
+                  <p class="text-xs sm:text-sm font-black text-rose-700">💥 꽝! 한가운데에 칼이 걸려서 안 잘려요!</p>
+                  <button type="button" onclick="switchStageInApp1(2)" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-jua text-base rounded-xl shadow transition">
+                    👉 2단계: 그럼 몇 개를 빼놔야 반으로 잘릴까? 직접 찾아보기!
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      } else if (activeStage1Tab === 2) {
+        const p2 = s2Problem;
+        const moreCol = CUBE_PALETTE[p2.moreColorKey] || CUBE_PALETTE.black;
+        const lessCol = CUBE_PALETTE[p2.lessColorKey] || CUBE_PALETTE.white;
+        const mysteryCol = { name: '비밀', bg: '#64748b', border: '#334155', isWhite: false };
+        const remaining = p2.total - s2RemovedCount;
+        const halfCount = remaining / 2;
+        const smallAns = halfCount;
+        const largeAns = halfCount + s2RemovedCount;
+
+        let activeCubesHtml = '';
+        for (let i = 0; i < remaining; i++) {
+          const isLastCube = i === remaining - 1 && !s2SplitDone && remaining > 2;
+          const dragClass = isLastCube ? 'draggable-cube ring-2 ring-sky-400' : '';
+          const dragAttr = isLastCube
+            ? `onpointerdown="startCubeDrag(event, { type: 's2_diff_cube', colorKey: 'brown', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's2_diff_cube', colorKey: 'brown', count: 1 })"`
+            : '';
+          activeCubesHtml += `
+            <div class="relative inline-flex flex-col items-center">
+              <span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(mysteryCol, 'w-7 h-7 sm:w-8 sm:h-8')}</span>
+              <span class="text-[10px] font-black text-slate-400 mt-0.5">?</span>
+            </div>
+          `;
+        }
+
+        let removedCubesHtml = '';
+        for (let i = 0; i < s2RemovedCount; i++) {
+          const isLastRemoved = i === s2RemovedCount - 1 && !s2SplitDone;
+          const returnClass = isLastRemoved ? 'draggable-cube ring-2 ring-amber-400' : '';
+          const returnAttr = isLastRemoved
+            ? `onpointerdown="startCubeDrag(event, { type: 's2_plate_return', colorKey: 'brown', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's2_plate_return', colorKey: 'brown', count: 1 })"`
+            : '';
+          removedCubesHtml += `<span class="inline-flex ${returnClass}" ${returnAttr}>${createCubeHtml(mysteryCol, 'w-6 h-6 sm:w-7 sm:h-7 snap-pop')}</span>`;
+        }
+
+        let actionAreaHtml = '';
+        if (!s2SplitDone) {
+          actionAreaHtml = `
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center space-y-2.5">
+              <p class="text-xs sm:text-sm font-bold text-slate-700">
+                지금 상자에 남은 큐브: <strong class="text-sky-600 text-base">${remaining}개</strong> / 옆 접시에 뺀 큐브: <strong class="text-amber-700 text-base">${s2RemovedCount}개</strong>
+              </p>
+              <button type="button" onclick="s2TrySplit()" class="w-full py-2.5 bg-sky-500 hover:bg-sky-600 text-white font-jua text-base rounded-xl shadow-sm transition">
+                ✂️ 지금 상태로 반 잘라서 조건 맞는지 시험해 보기!
+              </button>
+              ${s2TestFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2.5 leading-relaxed pop-in">${s2TestFeedback}</div>` : ''}
+            </div>
+          `;
+        } else if (!s2Reattached) {
+          const leftToReattach = Math.max(0, p2.diff - s2ReattachedCount);
+          let reattachTokensHtml = '';
+          for (let i = 0; i < leftToReattach; i++) {
+            const isLast = i === leftToReattach - 1;
+            const dragClass = isLast ? 'draggable-cube ring-2 ring-amber-400 animate-bounce' : '';
+            const dragAttr = isLast
+              ? `onpointerdown="startCubeDrag(event, { type: 's2_reattach_cube', colorKey: '${p2.moreColorKey}', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's2_reattach_cube', colorKey: '${p2.moreColorKey}', count: 1 })"`
+              : '';
+            reattachTokensHtml += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(moreCol, 'w-6 h-6 sm:w-7 sm:h-7')}</span>`;
+          }
+          actionAreaHtml = `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3 pop-in">
+              <p class="text-xs sm:text-sm font-black text-emerald-800 text-center">
+                오! 딱 <strong>${s2RemovedCount}개</strong>를 뺐더니 남은 ${remaining}개가 <strong>${halfCount}개씩</strong> 반으로 잘렸어요! 이제 빼둔 ${leftToReattach}개를 어느 쪽에 꽂을까요?
+              </p>
+              <div class="space-y-2 bg-white p-3 rounded-xl border border-emerald-100">
+                <div data-drop-zone="s2_more_box" class="flex flex-wrap items-center justify-between gap-1.5 p-2.5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 transition">
+                  <span class="text-xs font-black text-slate-700">${p2.moreName} (${halfCount + s2ReattachedCount}개):</span>
+                  <div class="flex flex-wrap items-center gap-1">${renderCupCubes(halfCount + s2ReattachedCount, moreCol)}</div>
+                  <span class="text-[11px] font-bold text-slate-400">여기에 꽂을까?</span>
+                </div>
+                <div data-drop-zone="s2_less_box" class="flex flex-wrap items-center justify-between gap-1.5 p-2.5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 transition">
+                  <span class="text-xs font-black text-slate-700">${p2.lessName} (${halfCount}개):</span>
+                  <div class="flex flex-wrap items-center gap-1">${renderCupCubes(halfCount, lessCol)}</div>
+                  <span class="text-[11px] font-bold text-slate-400">여기에 꽂을까?</span>
+                </div>
+              </div>
+              ${s2TargetFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2 text-center pop-in">${s2TargetFeedback}</div>` : ''}
+              <div class="flex items-center justify-center gap-2 bg-amber-50 border border-amber-300 rounded-xl p-2.5">
+                <span class="text-xs font-black text-amber-800">빼두었던 큐브 (${leftToReattach}개 남음 — 알맞은 쪽으로 1개씩 끌어다 꽂기!):</span>
+                <div class="flex items-center gap-1">${reattachTokensHtml}</div>
+              </div>
+            </div>
+          `;
+        } else if (!s2AnswerSolved) {
+          actionAreaHtml = `
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-3 pop-in text-center">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-jua text-lg sm:text-xl text-amber-900">
+                  🎯 큐브를 다 꽂았어요! 이제 각각 몇 ${p2.unit}일까요?
+                </div>
+                <button type="button" onclick="s2ShowPrevCubes=!s2ShowPrevCubes; playSoundEffect('click'); renderApp1();" class="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-jua text-xs sm:text-sm rounded-xl shadow-2xs transition">
+                  ${s2ShowPrevCubes ? '🙈 이전에 꽂은 거 숨기기' : '👀 이전에 꽂은 거 보여주기'}
+                </button>
+              </div>
+              ${s2ShowPrevCubes ? `
+                <div class="bg-white rounded-xl p-3 border border-amber-200 space-y-2 text-left pop-in">
+                  <div class="text-[11px] font-black text-amber-800">📌 방금 다 꽂아둔 큐브 모습:</div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-black text-slate-700 mr-1">${p2.moreName} 줄:</span>
+                    ${renderCupCubes(largeAns, moreCol)}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-black text-slate-700 mr-1">${p2.lessName} 줄:</span>
+                    ${renderCupCubes(smallAns, lessCol)}
+                  </div>
+                </div>
+              ` : ''}
+              <p class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">
+                합쳐서 <strong>${p2.total}${p2.unit}</strong>이고, <strong>${p2.moreName}</strong>이 <strong>${p2.diff}${p2.unit}</strong> 더 많도록 직접 적어 확인해 보세요!
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-white px-3 py-2 rounded-xl border border-amber-200">
+                  <span>${p2.moreName}:</span>
+                  <input type="number" inputmode="numeric" id="s2GuessMoreInput" value="${s2GuessMore}" placeholder="?" class="w-20 px-2 py-1 rounded-lg border-2 border-amber-300 text-center font-jua text-base focus:outline-none focus:border-amber-500" />
+                  <span>${p2.unit}</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-white px-3 py-2 rounded-xl border border-amber-200">
+                  <span>${p2.lessName}:</span>
+                  <input type="number" inputmode="numeric" id="s2GuessLessInput" value="${s2GuessLess}" placeholder="?" class="w-20 px-2 py-1 rounded-lg border-2 border-amber-300 text-center font-jua text-base focus:outline-none focus:border-amber-500" />
+                  <span>${p2.unit}</span>
+                </label>
+              </div>
+              <button type="button" onclick="submitStage2AnswerGuess()" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-jua text-base rounded-xl shadow transition">
+                ✅ 내가 찾은 개수 맞는지 확인하기!
+              </button>
+              ${s2GuessFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2">${s2GuessFeedback}</div>` : ''}
+            </div>
+          `;
+        } else {
+          actionAreaHtml = `
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-3 pop-in text-center">
+              <div class="font-jua text-lg sm:text-xl text-amber-900">
+                💡 스스로 원리 발견! (${p2.moreName} ${largeAns}${p2.unit}, ${p2.lessName} ${smallAns}${p2.unit})
+              </div>
+              <div class="bg-white rounded-xl p-3 border border-amber-200 space-y-2">
+                <div class="flex flex-wrap items-center justify-center gap-1">
+                  <span class="text-xs font-black text-slate-700 mr-1">${p2.moreName} ${largeAns}:</span>
+                  ${renderCupCubes(largeAns, moreCol)}
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-1">
+                  <span class="text-xs font-black text-slate-700 mr-1">${p2.lessName} ${smallAns}:</span>
+                  ${renderCupCubes(smallAns, lessCol)}
+                </div>
+              </div>
+              <button type="button" onclick="switchStageInApp1(3)" class="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white font-jua text-base rounded-xl shadow transition">
+                🚀 3단계: 발견한 원리로 87개 문제 풀러 가기!
+              </button>
+            </div>
+          `;
+        }
+
+        stageBodyHtml = `
+          <div class="space-y-4 pop-in">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5">
+              <span class="text-xs font-black text-amber-900">🔍 2단계 스스로 찾기: ${p2.label}</span>
+              <button type="button" onclick="randomizeStage1Problem(2)" class="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white font-jua text-xs rounded-xl transition">
+                🎲 2단계 랜덤 문제
+              </button>
+            </div>
+            <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
+              <p class="text-xs sm:text-sm font-bold text-slate-800 bg-white/95 rounded-xl px-3.5 py-2.5 border border-amber-200 leading-relaxed">
+                "${p2.moreName}과 ${p2.lessName} 큐브가 합쳐서 <span class="inline-block bg-rose-100 text-rose-700 border border-rose-300 font-black px-2 py-0.5 rounded-lg">${p2.total}${p2.unit}</span>이고, <strong>${p2.moreName}</strong>이 <span class="inline-block bg-amber-200 text-amber-900 border border-amber-400 font-black px-2 py-0.5 rounded-lg">${p2.diff}${p2.unit}</span> 더 많아요. 각각 몇 ${p2.unit}일까요?"
+              </p>
+              <div data-drop-zone="s2_main_box" class="bg-white rounded-2xl p-3 border-2 border-slate-200 min-h-[76px] flex flex-wrap items-center justify-center gap-2 transition">
+                ${activeCubesHtml}
+              </div>
+              <div data-drop-zone="s2_side_plate" class="bg-amber-100/70 border-2 border-dashed border-amber-400 rounded-2xl p-3 min-h-[68px] flex flex-col items-center justify-center gap-1.5 transition">
+                <span class="text-xs font-black text-amber-900">🍽️ 옆 접시 (내가 뺀 개수: ${s2RemovedCount}개)</span>
+                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                  ${removedCubesHtml || `<span class="text-xs text-amber-700/75">오른쪽 끝 비밀 큐브를 여기로 1개씩 끌어다 빼보세요!</span>`}
+                </div>
+              </div>
+            </div>
+            ${actionAreaHtml}
+          </div>
+        `;
+      } else {
+        const p = s3Problem;
+        const moreCol = CUBE_PALETTE[p.moreColorKey] || CUBE_PALETTE.black;
+        const lessCol = CUBE_PALETTE[p.lessColorKey] || CUBE_PALETTE.white;
+        const diffCol = CUBE_PALETTE.brown;
+        const evenTotal = p.total - p.diff;
+        const smallAns = evenTotal / 2;
+        const largeAns = smallAns + p.diff;
+
+        if (s3Step === 0 && s3RemovedCount >= p.diff) s3Step = 1;
+
+        let visualBoardHtml = '';
+        let controlPanelHtml = '';
+
+        if (s3Step === 0) {
+          const currentRemaining = p.total - s3RemovedCount;
+          const remainingDiffToRemove = Math.max(0, p.diff - s3RemovedCount);
+          const tens = Math.floor(currentRemaining / 10);
+          const ones = currentRemaining % 10;
+          const displayTens = ones < remainingDiffToRemove && tens > 0 ? tens - 1 : tens;
+          const displayOnes = currentRemaining - displayTens * 10;
+
+          let rodsHtml = '';
+          for (let r = 0; r < displayTens; r++) {
+            let rodCubes = '';
+            for (let c = 0; c < 10; c++) rodCubes += createCubeHtml(moreCol, 'w-3.5 h-3.5 sm:w-4 sm:h-4');
+            rodsHtml += `<div class="cube-rod">${rodCubes}<span class="text-[10px] font-black text-slate-500 self-center ml-0.5 pr-0.5">10</span></div>`;
+          }
+
+          let singleCubesHtml = '';
+          const normalOnes = Math.max(0, displayOnes - remainingDiffToRemove);
+          for (let i = 0; i < normalOnes; i++) singleCubesHtml += createCubeHtml(moreCol, 'w-4 h-4 sm:w-5 sm:h-5');
+          for (let j = 0; j < remainingDiffToRemove; j++) {
+            const isLastDraggable = j === remainingDiffToRemove - 1;
+            const dragClass = isLastDraggable ? 'draggable-cube ring-2 ring-amber-400 animate-pulse' : '';
+            const dragAttr = isLastDraggable
+              ? `onpointerdown="startCubeDrag(event, { type: 's3_diff_single', colorKey: 'brown', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's3_diff_single', colorKey: 'brown', count: 1 })"`
+              : '';
+            singleCubesHtml += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(diffCol, 'w-4 h-4 sm:w-5 sm:h-5')}</span>`;
+          }
+
+          let plateCubesHtml = '';
+          for (let i = 0; i < s3RemovedCount; i++) plateCubesHtml += createCubeHtml(diffCol, 'w-5 h-5 sm:w-6 sm:h-6 snap-pop');
+
+          visualBoardHtml = `
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-slate-700">현재 남은 큐브: <strong class="text-sky-600 text-sm">${currentRemaining}${p.unit}</strong></span>
+                <span class="text-xs font-bold text-amber-700">방해꾼 ${remainingDiffToRemove}${p.unit} 남음</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${rodsHtml}
+                <div class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200">${singleCubesHtml}<span class="text-[10px] font-black text-slate-600 ml-0.5">${displayOnes}개</span></div>
+              </div>
+              <div data-drop-zone="s3_side_plate" class="bg-amber-50 border-2 border-dashed border-amber-400 rounded-2xl p-3 min-h-[64px] flex flex-col items-center justify-center gap-1.5 transition">
+                <span class="text-xs font-black text-amber-900">🍽️ 옆 접시 (${s3RemovedCount} / ${p.diff}${p.unit})</span>
+                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                  ${plateCubesHtml || `<span class="text-xs text-amber-700/75">갈색 방해꾼 큐브를 여기로 1개씩 끌어다 치우세요!</span>`}
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (s3Step === 1) {
+          visualBoardHtml = `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3 pop-in">
+              <div class="text-xs font-black text-emerald-800">짝수 변신 성공! 남은 큐브: <strong>${evenTotal}${p.unit}</strong></div>
+              ${renderCubeCollection(evenTotal, moreCol)}
+            </div>
+          `;
+          controlPanelHtml = `
+            <div class="bg-white border-2 border-sky-200 rounded-2xl p-4 space-y-3 text-center pop-in">
+              <p class="text-xs sm:text-sm font-black text-slate-800">
+                ✂️ 이제 짝수 <strong>${evenTotal}</strong>을 똑같이 반으로 나누면 한 줄에 몇 ${p.unit}씩일까요?
+              </p>
+              <div class="flex items-center justify-center gap-2">
+                <input type="number" inputmode="numeric" id="s3HalfInput" placeholder="절반 숫자" class="w-32 px-3 py-2.5 rounded-xl border-2 border-sky-300 font-jua text-lg text-center focus:outline-none focus:border-sky-500" />
+                <button type="button" onclick="checkS3Half()" class="px-5 py-2.5 bg-sky-500 hover:bg-sky-600 text-white font-jua text-base rounded-xl shadow transition">
+                  반 가르기 확인!
+                </button>
+              </div>
+              <p id="s3HalfFeedback" class="text-xs font-bold text-rose-500 hidden"></p>
+            </div>
+          `;
+        } else if (s3Step === 2) {
+          const currentMoreCount = smallAns + s3ReattachedCount;
+          const currentDiff3 = currentMoreCount - smallAns;
+          const leftToReattach = Math.max(0, p.diff - s3ReattachedCount);
+
+          let plateCubesHtml = '';
+          for (let i = 0; i < leftToReattach; i++) {
+            const isLast = i === leftToReattach - 1;
+            const dragClass = isLast ? 'draggable-cube ring-2 ring-amber-400 animate-bounce' : '';
+            const dragAttr = isLast
+              ? `onpointerdown="startCubeDrag(event, { type: 's3_reattach_single', colorKey: '${p.moreColorKey}', count: 1 })" ontouchstart="startCubeDrag(event, { type: 's3_reattach_single', colorKey: '${p.moreColorKey}', count: 1 })"`
+              : '';
+            plateCubesHtml += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(diffCol, 'w-5 h-5 sm:w-6 sm:h-6 snap-pop')}</span>`;
+          }
+
+          visualBoardHtml = `
+            <div class="space-y-3 pop-in">
+              <div class="flex items-center gap-2.5">
+                <div class="flex-1 min-w-0 space-y-2.5">
+                  <div data-drop-zone="s3_more_box" class="bg-slate-50/80 border-2 border-dashed border-slate-300 rounded-2xl p-3.5 space-y-2 transition">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-black text-slate-800">${p.moreName}: <strong class="text-slate-900 text-sm">${currentMoreCount}${p.unit}</strong></span>
+                      <span class="text-[11px] font-bold text-slate-400">${leftToReattach > 0 ? '여기에 꽂을까?' : ''}</span>
+                    </div>
+                    ${renderCubeCollection(currentMoreCount, moreCol)}
+                  </div>
+                  <div data-drop-zone="s3_less_box" class="bg-slate-50/80 border-2 border-dashed border-slate-300 rounded-2xl p-3.5 space-y-2 transition">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-black text-slate-800">${p.lessName}: <strong class="text-slate-900 text-sm">${smallAns}${p.unit}</strong></span>
+                      <span class="text-[11px] font-bold text-slate-400">${leftToReattach > 0 ? '여기에 꽂을까?' : ''}</span>
+                    </div>
+                    ${renderCubeCollection(smallAns, lessCol)}
+                  </div>
+                </div>
+                <div class="shrink-0">
+                  <div class="px-2.5 py-2 rounded-2xl border-2 text-center ${currentDiff3 === p.diff ? 'bg-emerald-500 text-white border-emerald-600' : 'bg-amber-100 text-amber-900 border-amber-300'}">
+                    <span class="block text-[10px] font-bold opacity-85">현재 차이</span>
+                    <span class="font-jua text-base sm:text-lg leading-none">${currentDiff3}${p.unit}</span>
+                  </div>
+                </div>
+              </div>
+              ${s3TargetFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2 text-center pop-in">${s3TargetFeedback}</div>` : ''}
+              <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5">
+                <span class="text-xs font-black text-amber-900">🍽️ 옆 접시에 치워둔 ${leftToReattach}${p.unit} (1개씩 끌어다 알맞은 쪽에 꽂아주세요!)</span>
+                <div class="flex flex-wrap items-center justify-center gap-1.5">${plateCubesHtml}</div>
+              </div>
+              ${leftToReattach === 0 ? `
+                <button type="button" onclick="s3Step=3; playSoundEffect('click'); renderApp1();" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-jua text-base rounded-xl shadow transition">
+                  ✅ 다 꽂았어요! (각각 몇 ${p.unit}인지 맞춰보기)
+                </button>
+              ` : ''}
+            </div>
+          `;
+        } else if (!s3AnswerSolved) {
+          visualBoardHtml = `
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 text-center space-y-3 pop-in">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-jua text-lg sm:text-xl text-slate-800">
+                  🎯 ${p.diff}${p.unit}를 모두 꽂았어요! 이제 각각 몇 ${p.unit}일까요?
+                </div>
+                <button type="button" onclick="s3ShowPrevCubes=!s3ShowPrevCubes; playSoundEffect('click'); renderApp1();" class="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-jua text-xs sm:text-sm rounded-xl shadow-2xs transition">
+                  ${s3ShowPrevCubes ? '🙈 이전에 꽂은 거 숨기기' : '👀 이전에 꽂은 거 보여주기'}
+                </button>
+              </div>
+              ${s3ShowPrevCubes ? `
+                <div class="bg-white rounded-2xl p-3.5 border border-amber-200 space-y-2.5 text-left pop-in">
+                  <div class="text-[11px] font-black text-amber-800">📌 방금 다 꽂아둔 큐브 모습 (10개 막대 + 낱개):</div>
+                  <div class="space-y-1">
+                    <span class="text-xs font-black text-slate-700 block">${p.moreName} 줄:</span>
+                    ${renderCubeCollection(largeAns, moreCol)}
+                  </div>
+                  <div class="space-y-1">
+                    <span class="text-xs font-black text-slate-700 block">${p.lessName} 줄:</span>
+                    ${renderCubeCollection(smallAns, lessCol)}
+                  </div>
+                </div>
+              ` : ''}
+              <p class="text-xs sm:text-sm font-bold text-slate-600">
+                합 <strong>${p.total}${p.unit}</strong>, 차이 <strong>${p.diff}${p.unit}</strong>가 맞도록 <strong>${p.moreName}</strong>과 <strong>${p.lessName}</strong> 개수를 직접 적어 보세요!
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-white px-3 py-2 rounded-xl border border-amber-200">
+                  <span>${p.moreName}:</span>
+                  <input type="number" inputmode="numeric" id="s3GuessMoreInput" value="${s3GuessMore}" placeholder="?" class="w-20 px-2 py-1 rounded-lg border-2 border-amber-300 text-center font-jua text-base focus:outline-none focus:border-amber-500" />
+                  <span>${p.unit}</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-white px-3 py-2 rounded-xl border border-amber-200">
+                  <span>${p.lessName}:</span>
+                  <input type="number" inputmode="numeric" id="s3GuessLessInput" value="${s3GuessLess}" placeholder="?" class="w-20 px-2 py-1 rounded-lg border-2 border-amber-300 text-center font-jua text-base focus:outline-none focus:border-amber-500" />
+                  <span>${p.unit}</span>
+                </label>
+              </div>
+              <button type="button" onclick="submitStage3AnswerGuess()" class="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white font-jua text-base rounded-xl shadow transition">
+                ✅ 내가 찾은 개수 맞는지 확인하기!
+              </button>
+              ${s3GuessFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2">${s3GuessFeedback}</div>` : ''}
+            </div>
+          `;
+        } else {
+          visualBoardHtml = `
+            <div class="space-y-3 pop-in">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-2">
+                <span class="text-xs font-black text-slate-800 block">${p.moreName}: <strong class="text-emerald-700 text-base">${largeAns}${p.unit}</strong></span>
+                ${renderCubeCollection(largeAns, moreCol)}
+              </div>
+              <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 space-y-2">
+                <span class="text-xs font-black text-slate-800 block">${p.lessName}: <strong class="text-sky-700 text-base">${smallAns}${p.unit}</strong></span>
+                ${renderCubeCollection(smallAns, lessCol)}
+              </div>
+              <div class="bg-gradient-to-r from-amber-100 to-emerald-100 border-2 border-amber-300 rounded-2xl p-4 text-center space-y-2">
+                <div class="font-jua text-lg sm:text-xl text-slate-800">🏆 완벽 해결! ${p.moreName} ${largeAns}${p.unit}, ${p.lessName} ${smallAns}${p.unit}!</div>
+                <p class="text-xs font-bold text-slate-600">합: ${largeAns} + ${smallAns} = ${p.total} / 차이: ${largeAns} - ${smallAns} = ${p.diff}</p>
+                <button type="button" onclick="randomizeStage1Problem(3)" class="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white font-jua text-base rounded-xl shadow transition">
+                  🎲 다음 실전 문제 도전하기!
+                </button>
+              </div>
+              ${renderComparisonSummaryCard(p, smallAns, largeAns, null)}
+            </div>
+          `;
+        }
+
+        stageBodyHtml = `
+          <div class="space-y-4 pop-in">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-2xl px-3.5 py-2.5">
+              <span class="text-xs font-black text-indigo-900">${p.icon} ${p.tag}</span>
+              <button type="button" onclick="randomizeStage1Problem(3)" class="px-3 py-1 bg-indigo-500 hover:bg-indigo-600 text-white font-jua text-xs rounded-xl transition">
+                🎲 3단계 랜덤 문제
+              </button>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <p class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+                ${highlightProblemNumbers(p.text, p.total, p.diff)}
+              </p>
+            </div>
+            ${visualBoardHtml}
+            ${controlPanelHtml}
+          </div>
+        `;
+      }
+
+      root.innerHTML = `${navHtml}<div class="p-5 sm:p-6">${stageBodyHtml}</div>`;
+    }
+
+    function s2TrySplit() {
+      const p2 = s2Problem;
+      const remaining = p2.total - s2RemovedCount;
+
+      if (remaining % 2 !== 0) {
+        playSoundEffect('blocked');
+        const plainMsg = `꽝! ${s2RemovedCount}개를 뺐더니 ${remaining}개가 남았어요. ${remaining}개는 아직 홀수라 반으로 딱 안 잘려요!`;
+        s2TestFeedback = `꽝! ${s2RemovedCount}개를 뺐더니 ${remaining}개가 남았어요. <strong>${remaining}개는 아직 홀수</strong>라 반으로 딱 안 잘려요!`;
+        renderApp1();
+        speakPrompt(plainMsg);
+        return;
+      }
+
+      if (s2RemovedCount !== p2.diff) {
+        const half = remaining / 2;
+        playSoundEffect('wrong');
+        const plainMsg = `앗! ${remaining}개는 ${half}개씩 반으로 잘리긴 하지만, 뺀 ${s2RemovedCount}개를 한쪽에 붙이면 ${half + s2RemovedCount}개와 ${half}개라서 차이가 ${s2RemovedCount}개밖에 안 돼요! 문제에서는 ${p2.diff}개 더 많다고 했어요.`;
+        s2TestFeedback = `앗! ${remaining}개는 ${half}개씩 반으로 잘리긴 하지만, 뺀 <strong>${s2RemovedCount}개</strong>를 한쪽에 붙이면 <strong>${half + s2RemovedCount}개와 ${half}개</strong>라서 차이가 <strong>${s2RemovedCount}개</strong>밖에 안 돼요! 문제에서는 <strong>${p2.diff}개</strong> 더 많다고 했어요.`;
+        renderApp1();
+        speakPrompt(plainMsg);
+        return;
+      }
+
+      stopSpokenPrompt();
+      playSoundEffect('halfSuccess');
+      s2TestFeedback = '';
+      s2SplitDone = true;
+      renderApp1();
+    }
+
+    function checkS3Half() {
+      const inputEl = document.getElementById('s3HalfInput');
+      const feedbackEl = document.getElementById('s3HalfFeedback');
+      const val = parseInt(inputEl.value, 10);
+      const expected = (s3Problem.total - s3Problem.diff) / 2;
+
+      if (val === expected) {
+        playSoundEffect('halfSuccess');
+        s3Step = 2;
+        renderApp1();
+      } else {
+        playSoundEffect('wrong');
+        feedbackEl.textContent = `앗! ${s3Problem.total - s3Problem.diff}을 똑같이 반으로 나누면 얼마일까요? 다시 생각해 봐요!`;
+        feedbackEl.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. 앱 2: 보이지 않는 마법 주머니!
+    // =========================================================================
+    const bagProblems = [
+      { label: '7개 (차이 3)', total: 7, diff: 3, moreColorKey: 'black', lessColorKey: 'white', moreName: '검은색', lessName: '흰색', unit: '개' },
+      { label: '10개 (차이 4 · 짝수)', total: 10, diff: 4, moreColorKey: 'blue', lessColorKey: 'yellow', moreName: '파란색', lessName: '노란색', unit: '개' },
+      { label: '9개 (차이 3)', total: 9, diff: 3, moreColorKey: 'red', lessColorKey: 'blue', moreName: '빨간색', lessName: '파란색', unit: '개' },
+      { label: '12개 (차이 6 · 짝수)', total: 12, diff: 6, moreColorKey: 'purple', lessColorKey: 'orange', moreName: '보라색', lessName: '주황색', unit: '개' },
+      { label: '11개 (차이 5)', total: 11, diff: 5, moreColorKey: 'green', lessColorKey: 'yellow', moreName: '초록색', lessName: '노란색', unit: '개' },
+      { label: '87개 (차이 5)', total: 87, diff: 5, moreColorKey: 'black', lessColorKey: 'white', moreName: '검은색', lessName: '흰색', unit: '개' }
+    ];
+
+    let bagIdx = 0;
+    let chosenStrategy = null; // 'yohan' | 'universal' | 'fill' | null
+    let pulledOutCount = 0;
+    let filledCount = 0;
+    let bagFeedbackHtml = '';
+    let bagOpened = false;
+    let yohanSwappedCount = 0;
+    let reattachedCount = 0;
+    let fillTrimmedCount = 0;
+    let bagCompleted = false;
+    let bagAnimClass = '';
+    let selectedMoreCup = null;
+    let bagAnswerSolved = false;
+    let bagGuessMore = '';
+    let bagGuessLess = '';
+    let bagGuessFeedback = '';
+    let bagShowPrevCups = false;
+
+    function resetBagState(silent = false) {
+      if (!silent) playSoundEffect('click');
+      cleanupDragListeners();
+      chosenStrategy = null;
+      pulledOutCount = 0;
+      filledCount = 0;
+      bagFeedbackHtml = '';
+      bagOpened = false;
+      yohanSwappedCount = 0;
+      reattachedCount = 0;
+      fillTrimmedCount = 0;
+      bagCompleted = false;
+      bagAnimClass = '';
+      selectedMoreCup = null;
+      bagAnswerSolved = false;
+      bagGuessMore = '';
+      bagGuessLess = '';
+      bagGuessFeedback = '';
+      bagShowPrevCups = false;
+      renderApp2();
+    }
+
+    function selectBagProblem(idx) {
+      playSoundEffect('click');
+      bagIdx = idx;
+      resetBagState(true);
+    }
+
+    function pickRandomBagProblem() {
+      playSoundEffect('click');
+      bagIdx = pickRandomIndex(bagProblems.length, bagIdx);
+      resetBagState(true);
+    }
+
+    function chooseBagStrategy(strategy) {
+      playSoundEffect('click');
+      chosenStrategy = strategy;
+      pulledOutCount = 0;
+      filledCount = 0;
+      bagFeedbackHtml = '';
+      bagOpened = false;
+      yohanSwappedCount = 0;
+      reattachedCount = 0;
+      fillTrimmedCount = 0;
+      bagCompleted = false;
+      selectedMoreCup = null;
+      bagAnswerSolved = false;
+      bagGuessMore = '';
+      bagGuessLess = '';
+      bagGuessFeedback = '';
+      bagShowPrevCups = false;
+      renderApp2();
+    }
+
+    function pullOneFromBag() {
+      const p = bagProblems[bagIdx];
+      if (bagOpened) return;
+      if (pulledOutCount < p.total - 2) {
+        playSoundEffect('rustle');
+        pulledOutCount += 1;
+        bagFeedbackHtml = '';
+        renderApp2();
+      }
+    }
+
+    function putOneBackToBag() {
+      if (bagOpened || pulledOutCount <= 0) return;
+      playSoundEffect('click');
+      pulledOutCount -= 1;
+      bagFeedbackHtml = '';
+      renderApp2();
+    }
+
+    function testDivideIntoCups() {
+      const p = bagProblems[bagIdx];
+      const remaining = p.total - pulledOutCount;
+
+      if (remaining % 2 !== 0) {
+        playSoundEffect('blocked');
+        bagAnimClass = 'bag-wobble';
+        bagFeedbackHtml = `<div class="bg-rose-50 border-2 border-rose-300 rounded-2xl p-3.5 text-rose-900 text-xs sm:text-sm font-bold leading-relaxed pop-in">💥 <strong>${pulledOutCount}${p.unit}</strong>를 빼니까 주머니 속에 <strong>${remaining}${p.unit}</strong>가 남았어요. <strong>${remaining}${p.unit}는 홀수</strong>라서 두 컵에 반씩 똑같이 안 나뉘어요!</div>`;
+        renderApp2();
+        setTimeout(() => { bagAnimClass = ''; }, 420);
+        return;
+      }
+
+      if (pulledOutCount !== p.diff) {
+        const half = remaining / 2;
+        playSoundEffect('blocked');
+        bagAnimClass = 'bag-wobble';
+        bagFeedbackHtml = `<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-amber-900 text-xs sm:text-sm font-bold leading-relaxed pop-in">🤔 남은 <strong>${remaining}${p.unit}</strong>가 <strong>${half}${p.unit}씩</strong> 반으로 나뉘긴 하지만, 뺀 <strong>${pulledOutCount}${p.unit}</strong>를 더하면 차이가 <strong>${pulledOutCount}${p.unit}</strong>밖에 안 돼요! 문제에서는 <strong>${p.diff}${p.unit}</strong> 더 많다고 했어요.</div>`;
+        renderApp2();
+        setTimeout(() => { bagAnimClass = ''; }, 420);
+        return;
+      }
+
+      playSoundEffect('reveal');
+      bagOpened = true;
+      bagFeedbackHtml = '';
+      renderApp2();
+    }
+
+    function tryYohanDivideNow() {
+      const p = bagProblems[bagIdx];
+      if (p.total % 2 !== 0) {
+        playSoundEffect('blocked');
+        bagAnimClass = 'bag-wobble';
+        bagFeedbackHtml = `<div class="bg-rose-50 border-2 border-rose-300 rounded-2xl p-3.5 text-rose-900 text-xs sm:text-sm font-bold leading-relaxed pop-in">💥 <strong>${p.total}${p.unit}</strong>는 홀수라 한가운데에 걸려서 바로 반으로 안 나뉘어요! <strong>만능 방식</strong>이나 <strong>채우기 작전</strong>을 눌러 보세요.</div>`;
+        renderApp2();
+        setTimeout(() => { bagAnimClass = ''; }, 420);
+        return;
+      }
+      playSoundEffect('reveal');
+      bagOpened = true;
+      bagFeedbackHtml = '';
+      renderApp2();
+    }
+
+    function addFillCube() {
+      const p = bagProblems[bagIdx];
+      if (bagOpened) return;
+      if (filledCount < p.diff * 2) {
+        playSoundEffect('snap');
+        filledCount += 1;
+        bagFeedbackHtml = '';
+        renderApp2();
+      }
+    }
+
+    function removeFillCube() {
+      if (bagOpened || filledCount <= 0) return;
+      playSoundEffect('click');
+      filledCount -= 1;
+      bagFeedbackHtml = '';
+      renderApp2();
+    }
+
+    function testFillDivideIntoCups() {
+      const p = bagProblems[bagIdx];
+      const expandedTotal = p.total + filledCount;
+      if (expandedTotal % 2 !== 0) {
+        playSoundEffect('blocked');
+        bagAnimClass = 'bag-wobble';
+        bagFeedbackHtml = `<div class="bg-rose-50 border-2 border-rose-300 rounded-2xl p-3.5 text-rose-900 text-xs sm:text-sm font-bold leading-relaxed pop-in">💥 <strong>${filledCount}${p.unit}</strong>를 더 채우니까 모두 <strong>${expandedTotal}${p.unit}</strong>가 되었어요. <strong>${expandedTotal}${p.unit}는 홀수</strong>라서 반으로 딱 안 나뉘어요!</div>`;
+        renderApp2();
+        setTimeout(() => { bagAnimClass = ''; }, 420);
+        return;
+      }
+      if (filledCount !== p.diff) {
+        playSoundEffect('blocked');
+        bagAnimClass = 'bag-wobble';
+        bagFeedbackHtml = `<div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-amber-900 text-xs sm:text-sm font-bold leading-relaxed pop-in">🤔 채운 <strong>${filledCount}${p.unit}</strong>를 빼면 차이가 <strong>${filledCount}${p.unit}</strong>가 되어요! 문제에서는 <strong>${p.diff}${p.unit}</strong> 더 많다고 했어요.</div>`;
+        renderApp2();
+        setTimeout(() => { bagAnimClass = ''; }, 420);
+        return;
+      }
+      playSoundEffect('reveal');
+      bagOpened = true;
+      bagFeedbackHtml = '';
+      renderApp2();
+    }
+
+    function selectMoreCupChoice(cupSide) {
+      const p = bagProblems[bagIdx];
+      if (cupSide === 'more') {
+        playSoundEffect('sliceOk');
+        selectedMoreCup = 'more';
+        bagFeedbackHtml = '';
+      } else {
+        playSoundEffect('wrong');
+        selectedMoreCup = null;
+        bagFeedbackHtml = `<div class="bg-rose-50 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2 text-center pop-in">🤔 어? <strong>${p.lessName} 컵</strong>이 더 많다고 했었나요? 문제에서 <strong>${p.moreName}</strong>이 <strong>${p.diff}${p.unit}</strong> 더 많다고 했어요!</div>`;
+      }
+      renderApp2();
+    }
+
+    function doBagReattachOne() {
+      const p = bagProblems[bagIdx];
+      if (chosenStrategy === 'yohan') {
+        const needSwap = p.diff / 2;
+        if (yohanSwappedCount < needSwap) {
+          playSoundEffect('snap');
+          yohanSwappedCount += 1;
+          if (yohanSwappedCount >= needSwap) bagCompleted = true;
+          renderApp2();
+        }
+      } else if (chosenStrategy === 'universal') {
+        if (reattachedCount < p.diff) {
+          playSoundEffect('snap');
+          reattachedCount += 1;
+          if (reattachedCount >= p.diff) bagCompleted = true;
+          renderApp2();
+        }
+      }
+    }
+
+    function doBagTrimFillOne() {
+      const p = bagProblems[bagIdx];
+      if (chosenStrategy !== 'fill') return;
+      if (fillTrimmedCount < p.diff) {
+        playSoundEffect('snap');
+        fillTrimmedCount += 1;
+        if (fillTrimmedCount >= p.diff) bagCompleted = true;
+        renderApp2();
+      }
+    }
+
+    function submitBagAnswerGuess() {
+      const p = bagProblems[bagIdx];
+      const smallAns = (p.total - p.diff) / 2;
+      const largeAns = smallAns + p.diff;
+      const moreEl = document.getElementById('bagGuessMoreInput');
+      const lessEl = document.getElementById('bagGuessLessInput');
+      bagGuessMore = moreEl ? moreEl.value : bagGuessMore;
+      bagGuessLess = lessEl ? lessEl.value : bagGuessLess;
+      const gMore = parseInt(bagGuessMore, 10);
+      const gLess = parseInt(bagGuessLess, 10);
+
+      if (isNaN(gMore) || isNaN(gLess)) {
+        playSoundEffect('wrong');
+        bagGuessFeedback = `<strong>${p.moreName} 컵</strong>과 <strong>${p.lessName} 컵</strong> 각각 몇 ${p.unit}인지 숫자를 모두 적어보세요!`;
+        renderApp2();
+        return;
+      }
+
+      if (gMore === largeAns && gLess === smallAns) {
+        playSoundEffect('fanfare');
+        bagAnswerSolved = true;
+        bagGuessFeedback = '';
+      } else if (gMore + gLess !== p.total) {
+        playSoundEffect('wrong');
+        bagGuessFeedback = `두 컵을 합쳐서 <strong>${p.total}${p.unit}</strong>가 되어야 해요! (지금 입력한 합: ${gMore + gLess}${p.unit})`;
+      } else {
+        playSoundEffect('wrong');
+        bagGuessFeedback = `합은 <strong>${p.total}${p.unit}</strong>이지만, <strong>${p.moreName} 컵</strong>이 <strong>${p.lessName} 컵</strong>보다 <strong>${p.diff}${p.unit}</strong> 더 많게 맞춰 보세요!`;
+      }
+      renderApp2();
+    }
+
+    function renderBagGuessBox(p, gradientClasses, titleText) {
+      const moreCol = CUBE_PALETTE[p.moreColorKey] || CUBE_PALETTE.black;
+      const lessCol = CUBE_PALETTE[p.lessColorKey] || CUBE_PALETTE.white;
+      const smallAns = (p.total - p.diff) / 2;
+      const largeAns = smallAns + p.diff;
+
+      return `
+        <div class="${gradientClasses} border-2 border-amber-300 rounded-3xl p-5 text-center space-y-3 pop-in">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-jua text-xl sm:text-2xl text-slate-800">${titleText}</div>
+            <button type="button" onclick="bagShowPrevCups=!bagShowPrevCups; playSoundEffect('click'); renderApp2();" class="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-jua text-xs sm:text-sm rounded-xl shadow-2xs transition">
+              ${bagShowPrevCups ? '🙈 이전에 꽂은 거 숨기기' : '👀 이전에 꽂은 거 보여주기'}
+            </button>
+          </div>
+          ${bagShowPrevCups ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pop-in">
+              <div class="bg-white/95 rounded-2xl p-3 border border-amber-200 space-y-1.5">
+                <span class="text-xs font-black text-slate-700 block">🥤 ${p.moreName} 컵 모습:</span>
+                ${renderCupCubes(largeAns, moreCol)}
+              </div>
+              <div class="bg-white/95 rounded-2xl p-3 border border-amber-200 space-y-1.5">
+                <span class="text-xs font-black text-slate-700 block">🥤 ${p.lessName} 컵 모습:</span>
+                ${renderCupCubes(smallAns, lessCol)}
+              </div>
+            </div>
+          ` : ''}
+          <p class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">
+            합 <strong>${p.total}${p.unit}</strong>, 차이 <strong>${p.diff}${p.unit}</strong>가 맞도록 <strong>${p.moreName} 컵</strong>과 <strong>${p.lessName} 컵</strong>의 개수를 직접 적어 확인해 보세요!
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-white/95 px-3 py-2 rounded-xl border border-amber-300">
+              <span>${p.moreName} 컵:</span>
+              <input type="number" inputmode="numeric" id="bagGuessMoreInput" value="${bagGuessMore}" placeholder="?" class="w-20 px-2 py-1 rounded-lg border-2 border-amber-300 text-center font-jua text-base focus:outline-none focus:border-amber-500" />
+              <span>${p.unit}</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800 bg-white/95 px-3 py-2 rounded-xl border border-amber-300">
+              <span>${p.lessName} 컵:</span>
+              <input type="number" inputmode="numeric" id="bagGuessLessInput" value="${bagGuessLess}" placeholder="?" class="w-20 px-2 py-1 rounded-lg border-2 border-amber-300 text-center font-jua text-base focus:outline-none focus:border-amber-500" />
+              <span>${p.unit}</span>
+            </label>
+          </div>
+          <button type="button" onclick="submitBagAnswerGuess()" class="w-full py-3 bg-violet-600 hover:bg-violet-700 text-white font-jua text-base sm:text-lg rounded-2xl shadow transition">
+            ✅ 내가 찾은 개수 맞는지 확인하기!
+          </button>
+          ${bagGuessFeedback ? `<div class="bg-rose-100 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold rounded-xl px-3 py-2">${bagGuessFeedback}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderApp2() {
+      const root = document.getElementById('appRoot');
+      const p = bagProblems[bagIdx];
+      const moreCol = CUBE_PALETTE[p.moreColorKey] || CUBE_PALETTE.black;
+      const lessCol = CUBE_PALETTE[p.lessColorKey] || CUBE_PALETTE.white;
+      const mysteryCol = { name: '비밀', bg: '#64748b', border: '#334155', isWhite: false };
+      const smallAns = (p.total - p.diff) / 2;
+      const largeAns = smallAns + p.diff;
+
+      const topBarHtml = `
+        <nav class="bg-purple-50/70 px-4 py-3 border-b border-purple-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${bagProblems.map((prob, idx) => `
+              <button type="button" onclick="selectBagProblem(${idx})" class="px-2.5 py-1.5 rounded-xl font-jua text-xs transition ${idx === bagIdx ? 'bg-violet-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-violet-50'}">
+                ${prob.label}
+              </button>
+            `).join('')}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="pickRandomBagProblem()" class="px-3 py-1.5 bg-violet-500 hover:bg-violet-600 text-white font-jua text-xs sm:text-sm rounded-xl transition">🎲 랜덤</button>
+            <button type="button" onclick="resetBagState()" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-jua text-xs sm:text-sm rounded-xl transition">🔄 다시</button>
+          </div>
+        </nav>
+      `;
+
+      const problemBannerHtml = `
+        <div class="bg-gradient-to-r from-violet-50 to-fuchsia-50 border-2 border-violet-200 rounded-2xl p-4 space-y-1.5">
+          <p class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+            "불투명 주머니 안에 <strong>${p.moreName}</strong>과 <strong>${p.lessName}</strong> 큐브가 합쳐서
+            <span class="inline-block bg-violet-100 text-violet-900 border border-violet-300 font-black px-2 py-0.5 rounded-lg">${p.total}${p.unit}</span> 들어있고,
+            <strong>${p.moreName}</strong>이
+            <span class="inline-block bg-amber-100 text-amber-900 border border-amber-300 font-black px-2 py-0.5 rounded-lg">${p.diff}${p.unit}</span> 더 많대!"
+          </p>
+        </div>
+      `;
+
+      let bodyHtml = '';
+
+      if (!chosenStrategy) {
+        bodyHtml = `
+          ${problemBannerHtml}
+          <div class="bg-white border-2 border-indigo-200 rounded-3xl p-5 space-y-4 text-center pop-in">
+            <h2 class="font-jua text-xl sm:text-2xl text-slate-800">요한이는 어떤 방식으로 풀어볼까요?</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+              <button type="button" onclick="chooseBagStrategy('yohan')" class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 transition space-y-1.5">
+                <span class="inline-block bg-emerald-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">작전 1 · 요한이 방식</span>
+                <h3 class="font-jua text-lg text-emerald-950">✂️ 반 먼저 나누기</h3>
+                <p class="text-xs font-bold text-emerald-900/85">주머니에서 안 빼고 바로 반씩 나눈 뒤 절반을 옮겨요.</p>
+              </button>
+              <button type="button" onclick="chooseBagStrategy('universal')" class="p-4 rounded-2xl border-2 border-violet-300 bg-violet-50/70 hover:bg-violet-100/80 transition space-y-1.5">
+                <span class="inline-block bg-violet-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">작전 2 · 만능 방식</span>
+                <h3 class="font-jua text-lg text-violet-950">🔑 차이 먼저 빼기</h3>
+                <p class="text-xs font-bold text-violet-900/85">차이만큼 먼저 쏙 빼둔 뒤 남은 걸 반씩 나눠요.</p>
+              </button>
+              <button type="button" onclick="chooseBagStrategy('fill')" class="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/70 hover:bg-amber-100/80 transition space-y-1.5">
+                <span class="inline-block bg-amber-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">작전 3 · 채우기 작전</span>
+                <h3 class="font-jua text-lg text-amber-950">➕ 차이만큼 채우기</h3>
+                <p class="text-xs font-bold text-amber-900/85">더 채워 짝수로 만든 뒤 반 나누고 덜어내요.</p>
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        const strategyBar = `
+          ${problemBannerHtml}
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2">
+            <span class="text-xs font-black text-slate-800">선택한 작전: ${chosenStrategy === 'yohan' ? '✂️ 요한이 방식' : chosenStrategy === 'universal' ? '🔑 만능 방식' : '➕ 채우기 작전'}</span>
+            <button type="button" onclick="chooseBagStrategy(null)" class="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-jua text-xs rounded-xl transition">작전 다시 고르기</button>
+          </div>
+        `;
+
+        if (chosenStrategy === 'yohan') {
+          const halfTotal = p.total / 2;
+          const needSwap = p.diff / 2;
+          if (!bagOpened) {
+            bodyHtml = `
+              ${strategyBar}
+              <div class="bg-emerald-900 text-white rounded-3xl p-5 flex flex-col items-center text-center shadow-lg space-y-3 ${bagAnimClass}">
+                ${createMagicBagSvg('w-20 h-20')}
+                <div class="font-jua text-xl text-amber-300">주머니 속 ${p.total}${p.unit}</div>
+                <button type="button" onclick="tryYohanDivideNow()" class="w-full py-3.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-jua text-lg rounded-2xl shadow transition">
+                  ✂️ 주머니 열고 두 컵에 반씩 바로 나누기!
+                </button>
+              </div>
+              ${bagFeedbackHtml}
+            `;
+          } else {
+            const currentMoreCount = halfTotal + yohanSwappedCount;
+            const currentLessCount = halfTotal - yohanSwappedCount;
+            const leftToSwap = Math.max(0, needSwap - yohanSwappedCount);
+            let swapTokensHtml = '';
+            for (let i = 0; i < leftToSwap; i++) {
+              const isLast = i === leftToSwap - 1;
+              const dragClass = isLast ? 'draggable-cube ring-2 ring-amber-400 animate-bounce' : '';
+              const dragAttr = isLast ? `onpointerdown="startCubeDrag(event, { type: 'bag_reattach', colorKey: '${p.lessColorKey}' })" ontouchstart="startCubeDrag(event, { type: 'bag_reattach', colorKey: '${p.lessColorKey}' })"` : '';
+              swapTokensHtml += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(lessCol, 'w-6 h-6 sm:w-7 sm:h-7')}</span>`;
+            }
+            bodyHtml = `
+              ${strategyBar}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pop-in">
+                <div data-drop-zone="more_cup" class="p-4 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50/50 text-center space-y-2.5">
+                  <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-slate-800 text-white">🥤 ${p.moreName} 컵: ${currentMoreCount}${p.unit}</span>
+                  <div class="min-h-[64px] flex items-center justify-center bg-white/80 rounded-xl p-3 border border-slate-200">${renderCupCubes(currentMoreCount, moreCol)}</div>
+                </div>
+                <div class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-center space-y-2.5">
+                  <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-slate-200 text-slate-800">🥤 ${p.lessName} 컵: ${currentLessCount}${p.unit}</span>
+                  ${!bagCompleted ? `<div class="flex items-center justify-center gap-1.5">${swapTokensHtml}</div>` : ''}
+                  <div class="min-h-[64px] flex items-center justify-center bg-white/80 rounded-xl p-3 border border-slate-200">${renderCupCubes(currentLessCount, lessCol)}</div>
+                </div>
+              </div>
+              ${bagCompleted ? (!bagAnswerSolved
+                ? renderBagGuessBox(p, 'bg-gradient-to-r from-emerald-100 via-teal-50 to-amber-100', '🎯 요한이 방식 완료! 각각 몇 개일까요?')
+                : `<div class="bg-gradient-to-r from-emerald-100 to-amber-100 border-2 border-emerald-300 rounded-3xl p-5 text-center space-y-2.5 pop-in"><div class="font-jua text-xl text-slate-800">🏆 대성공! ${p.moreName} ${largeAns}${p.unit}, ${p.lessName} ${smallAns}${p.unit}!</div><button type="button" onclick="pickRandomBagProblem()" class="w-full py-3 bg-violet-600 hover:bg-violet-700 text-white font-jua text-base rounded-2xl">🎲 다음 문제</button></div>${renderComparisonSummaryCard(p, smallAns, largeAns, 'yohan')}`) : ''}
+            `;
+          }
+        } else if (chosenStrategy === 'fill') {
+          const expandedTotal = p.total + filledCount;
+          const evenTarget = p.total + p.diff;
+          const halfExpanded = evenTarget / 2;
+          if (!bagOpened) {
+            bodyHtml = `
+              ${strategyBar}
+              <div class="bg-amber-900 text-white rounded-3xl p-5 flex flex-col items-center text-center shadow-lg space-y-3 ${bagAnimClass}">
+                ${createMagicBagSvg('w-20 h-20')}
+                <div class="font-jua text-xl text-amber-200">주머니 속 ${p.total}${p.unit} + 채운 ${filledCount}${p.unit} = ${expandedTotal}${p.unit}</div>
+                <div class="flex items-center gap-2 w-full">
+                  <button type="button" onclick="addFillCube()" class="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-jua rounded-xl">➕ 1개 더 채우기</button>
+                  <button type="button" onclick="removeFillCube()" ${filledCount === 0 ? 'disabled' : ''} class="px-3 py-2.5 bg-white/15 disabled:opacity-35 text-white font-jua rounded-xl">➖ 1개 빼기</button>
+                </div>
+                <button type="button" onclick="testFillDivideIntoCups()" class="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-jua text-lg rounded-2xl">✨ 채운 큐브까지 합쳐서 반씩 나누기!</button>
+              </div>
+              ${bagFeedbackHtml}
+            `;
+          } else {
+            const leftToTrim = Math.max(0, p.diff - fillTrimmedCount);
+            const currentLessCount = halfExpanded - fillTrimmedCount;
+            let trimTokensHtml = '';
+            for (let i = 0; i < leftToTrim; i++) {
+              const isLast = i === leftToTrim - 1;
+              const dragClass = isLast ? 'draggable-cube ring-2 ring-rose-400 animate-bounce' : '';
+              const dragAttr = isLast ? `onpointerdown="startCubeDrag(event, { type: 'bag_trim_fill', colorKey: '${p.lessColorKey}' })" ontouchstart="startCubeDrag(event, { type: 'bag_trim_fill', colorKey: '${p.lessColorKey}' })"` : '';
+              trimTokensHtml += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(lessCol, 'w-6 h-6 sm:w-7 sm:h-7')}</span>`;
+            }
+            bodyHtml = `
+              ${strategyBar}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pop-in">
+                <div class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-center space-y-2.5">
+                  <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-slate-800 text-white">🥤 ${p.moreName} 컵: ${halfExpanded}${p.unit}</span>
+                  <div class="min-h-[64px] flex items-center justify-center bg-white/80 rounded-xl p-3 border border-slate-200">${renderCupCubes(halfExpanded, moreCol)}</div>
+                </div>
+                <div data-drop-zone="less_cup" class="p-4 rounded-2xl border-2 border-dashed border-rose-400 bg-rose-50/50 text-center space-y-2.5">
+                  <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-slate-200 text-slate-800">🥤 ${p.lessName} 컵: ${currentLessCount}${p.unit}</span>
+                  ${!bagCompleted ? `<div class="flex items-center justify-center gap-1.5">${trimTokensHtml}</div>` : ''}
+                  <div class="min-h-[64px] flex items-center justify-center bg-white/80 rounded-xl p-3 border border-slate-200">${renderCupCubes(currentLessCount, lessCol)}</div>
+                </div>
+              </div>
+              ${bagCompleted ? (!bagAnswerSolved
+                ? renderBagGuessBox(p, 'bg-gradient-to-r from-amber-100 via-yellow-50 to-emerald-100', '🎯 채우기 작전 완료! 각각 몇 개일까요?')
+                : `<div class="bg-gradient-to-r from-amber-100 to-emerald-100 border-2 border-amber-300 rounded-3xl p-5 text-center space-y-2.5 pop-in"><div class="font-jua text-xl text-slate-800">🏆 대성공! ${p.moreName} ${largeAns}${p.unit}, ${p.lessName} ${smallAns}${p.unit}!</div><button type="button" onclick="pickRandomBagProblem()" class="w-full py-3 bg-violet-600 hover:bg-violet-700 text-white font-jua text-base rounded-2xl">🎲 다음 문제</button></div>${renderComparisonSummaryCard(p, smallAns, largeAns, 'fill')}`) : ''}
+            `;
+          }
+        } else {
+          // 만능 방식 (차이 먼저 빼기)
+          const insideRemaining = p.total - pulledOutCount;
+          const evenRemaining = p.total - p.diff;
+          const halfCount = evenRemaining / 2;
+
+          if (!bagOpened) {
+            let pulledCubesHtml = '';
+            for (let i = 0; i < pulledOutCount; i++) pulledCubesHtml += createCubeHtml(mysteryCol, 'w-6 h-6 sm:w-7 sm:h-7 snap-pop');
+            bodyHtml = `
+              ${strategyBar}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+                <div class="bg-violet-900 text-white rounded-3xl p-5 flex flex-col items-center justify-between text-center shadow-lg ${bagAnimClass}">
+                  ${createMagicBagSvg('w-20 h-20')}
+                  <div class="font-jua text-xl text-amber-300 mt-1">주머니 속 남은 개수: ${insideRemaining}${p.unit}</div>
+                  <div class="flex items-center gap-2 w-full mt-2">
+                    <button type="button" onclick="pullOneFromBag()" class="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-jua text-sm sm:text-base rounded-xl">✋ 1개 쏙 빼내기</button>
+                    <button type="button" onclick="putOneBackToBag()" ${pulledOutCount === 0 ? 'disabled' : ''} class="px-3 py-2.5 bg-white/15 disabled:opacity-35 text-white font-jua text-xs sm:text-sm rounded-xl">↩️ 도로 넣기</button>
+                  </div>
+                </div>
+                <div class="bg-amber-50 border-2 border-dashed border-amber-400 rounded-2xl p-4 flex flex-col items-center justify-center text-center gap-2">
+                  <span class="text-xs font-black text-amber-900">🖐️ 먼저 뺀 큐브: <strong class="text-base">${pulledOutCount}${p.unit}</strong></span>
+                  <div class="flex flex-wrap items-center justify-center gap-1.5 min-h-[36px]">${pulledCubesHtml || '<span class="text-xs text-amber-700/75">1개 쏙 빼내기 버튼으로 빼보세요!</span>'}</div>
+                </div>
+              </div>
+              <button type="button" onclick="testDivideIntoCups()" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-jua text-lg sm:text-xl rounded-2xl shadow-md transition">
+                ✨ 주머니 열고 두 컵에 반씩 똑같이 나누기!
+              </button>
+              ${bagFeedbackHtml}
+            `;
+          } else {
+            const currentMoreCount = halfCount + reattachedCount;
+            const leftToReattach = Math.max(0, p.diff - reattachedCount);
+            let pulledCubesHtml = '';
+            for (let i = 0; i < leftToReattach; i++) {
+              const isLast = i === leftToReattach - 1;
+              const dragClass = isLast ? 'draggable-cube ring-2 ring-amber-400 animate-bounce' : '';
+              const dragAttr = isLast ? `onpointerdown="startCubeDrag(event, { type: 'bag_reattach', colorKey: '${p.moreColorKey}' })" ontouchstart="startCubeDrag(event, { type: 'bag_reattach', colorKey: '${p.moreColorKey}' })"` : '';
+              pulledCubesHtml += `<span class="inline-flex ${dragClass}" ${dragAttr}>${createCubeHtml(moreCol, 'w-6 h-6 sm:w-7 sm:h-7')}</span>`;
+            }
+
+            bodyHtml = `
+              ${strategyBar}
+              ${!selectedMoreCup ? `
+                <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 space-y-3 text-center pop-in">
+                  <p class="text-xs sm:text-sm font-black text-indigo-950">🤔 두 컵 중 어느 쪽 컵이 ${p.diff}${p.unit} 더 많아야 할까요? 먼저 컵을 눌러 골라보세요!</p>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="selectMoreCupChoice('more')" class="py-3 px-3 rounded-2xl border-2 border-slate-300 bg-white hover:border-violet-500 font-jua text-base text-slate-800 transition flex items-center justify-center gap-2">
+                      ${createCubeHtml(moreCol, 'w-5 h-5')}
+                      <span>${p.moreName} 컵</span>
+                    </button>
+                    <button type="button" onclick="selectMoreCupChoice('less')" class="py-3 px-3 rounded-2xl border-2 border-slate-300 bg-white hover:border-slate-400 font-jua text-base text-slate-800 transition flex items-center justify-center gap-2">
+                      ${createCubeHtml(lessCol, 'w-5 h-5')}
+                      <span>${p.lessName} 컵</span>
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+              ${bagFeedbackHtml}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pop-in">
+                <div data-drop-zone="more_cup" class="p-4 rounded-2xl border-2 ${!bagCompleted ? 'border-dashed border-violet-400 bg-violet-50/50' : 'border-emerald-300 bg-emerald-50/40'} text-center space-y-2.5">
+                  <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-slate-800 text-white">🥤 ${p.moreName} 컵: ${currentMoreCount}${p.unit}</span>
+                  <div class="min-h-[64px] flex items-center justify-center bg-white/80 rounded-xl p-3 border border-slate-200">${renderCupCubes(currentMoreCount, moreCol)}</div>
+                </div>
+                <div class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-center space-y-2.5">
+                  <span class="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-slate-200 text-slate-800">🥤 ${p.lessName} 컵: ${halfCount}${p.unit}</span>
+                  <div class="min-h-[64px] flex items-center justify-center bg-white/80 rounded-xl p-3 border border-slate-200">${renderCupCubes(halfCount, lessCol)}</div>
+                </div>
+              </div>
+              ${!bagCompleted ? `
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 flex flex-col items-center justify-center gap-2">
+                  <span class="text-xs font-black text-amber-900">🖐️ 먼저 빼두었던 ${p.diff}${p.unit} (${leftToReattach}${p.unit} 남음 — ${selectedMoreCup === 'more' ? `${p.moreName} 컵으로 끌어다 넣기!` : '어느 쪽 컵으로 끌어다 넣을까?'})</span>
+                  <div class="flex flex-wrap items-center justify-center gap-1.5">${pulledCubesHtml}</div>
+                </div>
+              ` : (!bagAnswerSolved
+                ? renderBagGuessBox(p, 'bg-gradient-to-r from-amber-100 via-yellow-50 to-emerald-100', '🎯 큐브를 다 꽂았어요! 각각 몇 개일까요?')
+                : `<div class="bg-gradient-to-r from-amber-100 to-emerald-100 border-2 border-amber-300 rounded-3xl p-5 text-center space-y-2.5 pop-in"><div class="font-jua text-xl text-slate-800">🏆 구조 발견 성공! ${p.moreName} ${largeAns}${p.unit}, ${p.lessName} ${smallAns}${p.unit}!</div><button type="button" onclick="pickRandomBagProblem()" class="w-full py-3 bg-violet-600 hover:bg-violet-700 text-white font-jua text-base rounded-2xl">🎲 다음 문제</button></div>${renderComparisonSummaryCard(p, smallAns, largeAns, 'universal')}`)}
+            `;
+          }
+        }
+      }
+
+      root.innerHTML = `${topBarHtml}<div class="p-5 sm:p-6 space-y-4">${bodyHtml}</div>`;
+    }
+
+    window.onload = function () {
+      goHome();
+    };
+  </script>
+</body>
+</html>
