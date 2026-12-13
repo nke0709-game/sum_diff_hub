@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="합과 차 반반 대작전!" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="faviconIcon" rel="icon" type="image/png" href="" />
   <title>합과 차 반반 대작전! - 큐브 &amp; 주머니 놀이터</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
@@ -2085,7 +2090,144 @@
       root.innerHTML = `${topBarHtml}<div class="p-5 sm:p-6 space-y-4">${bodyHtml}</div>`;
     }
 
+    // 아이패드 홈 화면 추가용 512x512 PNG 아이콘 자동 생성 및 연동
+    function applyHomeScreenIcon() {
+      try {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        function roundRect(x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+
+        // 파스텔 하늘-연보라 배경
+        const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+        bgGrad.addColorStop(0, '#bae6fd');
+        bgGrad.addColorStop(0.52, '#c7d2fe');
+        bgGrad.addColorStop(1, '#e9d5ff');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, size, size);
+
+        // 보라색 마법 주머니 몸통
+        const bagGrad = ctx.createLinearGradient(150, 140, 360, 360);
+        bagGrad.addColorStop(0, '#6d28d9');
+        bagGrad.addColorStop(1, '#3b0764');
+
+        // 주머니 윗주름
+        ctx.fillStyle = '#7c3aed';
+        ctx.beginPath();
+        ctx.moveTo(192, 152);
+        ctx.quadraticCurveTo(215, 118, 256, 134);
+        ctx.quadraticCurveTo(297, 118, 320, 152);
+        ctx.closePath();
+        ctx.fill();
+
+        // 주머니 몸통 곡선
+        ctx.fillStyle = bagGrad;
+        ctx.strokeStyle = '#c4b5fd';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(190, 174);
+        ctx.bezierCurveTo(142, 215, 138, 315, 180, 348);
+        ctx.quadraticCurveTo(256, 376, 332, 348);
+        ctx.bezierCurveTo(374, 315, 370, 215, 322, 174);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 황금 끈 & 구슬
+        const goldGrad = ctx.createLinearGradient(185, 156, 327, 176);
+        goldGrad.addColorStop(0, '#fde047');
+        goldGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = goldGrad;
+        roundRect(186, 156, 140, 20, 10);
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(256, 166, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 주머니 중앙 물음표
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.arc(256, 266, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 66px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', 256, 272);
+
+        // 반반 점선
+        ctx.save();
+        ctx.setLineDash([12, 10]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(256, 72);
+        ctx.lineTo(256, 440);
+        ctx.stroke();
+        ctx.restore();
+
+        // 왼쪽 연결큐브 2개 (파랑/하늘)
+        function drawCube(x, y, s, fill, border, dot) {
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 3.5;
+          roundRect(x, y, s, s, 13);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = dot;
+          ctx.beginPath();
+          ctx.arc(x + s / 2, y + s / 2, s * 0.21, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawCube(76, 286, 60, '#2563eb', '#93c5fd', '#1d4ed8');
+        drawCube(142, 286, 60, '#0ea5e9', '#bae6fd', '#0284c7');
+
+        // 오른쪽 연결큐브 2개 + 위쪽 차이 1개
+        drawCube(310, 286, 60, '#eab308', '#fef08a', '#ca8a04');
+        drawCube(376, 286, 60, '#f97316', '#fed7aa', '#ea580c');
+        drawCube(344, 214, 54, '#10b981', '#fde047', '#059669');
+
+        // 하단 흰색 캡슐 배지
+        ctx.fillStyle = '#ffffff';
+        roundRect(88, 384, 336, 58, 29);
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '900 28px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('합과 차 반반 대작전!', 256, 415);
+
+        const pngUrl = canvas.toDataURL('image/png');
+        const touchIcon = document.getElementById('appleTouchIcon');
+        const favIcon = document.getElementById('faviconIcon');
+        if (touchIcon) touchIcon.href = pngUrl;
+        if (favIcon) favIcon.href = pngUrl;
+      } catch (e) {
+        // 무시
+      }
+    }
+
     window.onload = function () {
+      applyHomeScreenIcon();
       goHome();
     };
   </script>
