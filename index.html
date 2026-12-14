@@ -3,7 +3,84 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="합과 차 탐구" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="faviconIconLink" rel="icon" type="image/png" href="" />
   <title>합과 차 완전 정복 - 두 가지 탐구 앱</title>
+  <script>
+    // 아이폰/아이패드 Safari 홈 화면 추가 시 별도 파일 없이도 즉시 인식되도록 512x512 PNG 아이콘 자동 생성
+    (function applyAutoHomeScreenIcon() {
+      try {
+        const svgMarkup = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+            <defs>
+              <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="52%" stop-color="#818cf8"/>
+                <stop offset="100%" stop-color="#c084fc"/>
+              </linearGradient>
+              <linearGradient id="bag" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#5b21b6"/>
+                <stop offset="100%" stop-color="#3b0764"/>
+              </linearGradient>
+              <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="512" height="512" fill="url(#bg)"/>
+            <line x1="256" y1="64" x2="256" y2="448" stroke="#ffffff" stroke-width="6" stroke-dasharray="14 12" stroke-linecap="round" stroke-opacity="0.8"/>
+            <path d="M196 146 C192 124, 212 116, 226 128 C238 114, 274 114, 286 128 C300 116, 320 124, 316 146 Z" fill="#6d28d9"/>
+            <path d="M194 168 C152 206, 146 304, 184 336 C212 358, 300 358, 328 336 C366 304, 360 206, 318 168 Z" fill="url(#bag)" stroke="#a78bfa" stroke-width="5"/>
+            <rect x="190" y="152" width="132" height="18" rx="9" fill="url(#gold)"/>
+            <circle cx="256" cy="161" r="11" fill="#fef08a" stroke="#d97706" stroke-width="3"/>
+            <text x="256" y="282" text-anchor="middle" font-family="sans-serif" font-size="76" font-weight="900" fill="#fde047">?</text>
+            <g transform="translate(82, 294) rotate(-8)">
+              <rect x="0" y="0" width="60" height="60" rx="14" fill="#2563eb" stroke="#93c5fd" stroke-width="4"/>
+              <circle cx="30" cy="30" r="12" fill="#1d4ed8"/>
+              <rect x="66" y="0" width="60" height="60" rx="14" fill="#0ea5e9" stroke="#bae6fd" stroke-width="4"/>
+              <circle cx="96" cy="30" r="12" fill="#0284c7"/>
+            </g>
+            <g transform="translate(300, 284) rotate(8)">
+              <rect x="0" y="10" width="60" height="60" rx="14" fill="#eab308" stroke="#fef08a" stroke-width="4"/>
+              <circle cx="30" cy="40" r="12" fill="#ca8a04"/>
+              <rect x="66" y="10" width="60" height="60" rx="14" fill="#f97316" stroke="#fed7aa" stroke-width="4"/>
+              <circle cx="96" cy="40" r="12" fill="#ea580c"/>
+              <g transform="translate(34, -58) rotate(-10)">
+                <rect x="0" y="0" width="54" height="54" rx="12" fill="#10b981" stroke="#fde047" stroke-width="4"/>
+                <circle cx="27" cy="27" r="11" fill="#059669"/>
+              </g>
+            </g>
+            <rect x="88" y="392" width="336" height="62" rx="31" fill="#ffffff"/>
+            <text x="256" y="433" text-anchor="middle" font-family="sans-serif" font-size="32" font-weight="900" fill="#1e293b">합과 차 탐구</text>
+          </svg>
+        `.trim();
+
+        const encodedSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup);
+        const touchLink = document.getElementById('appleTouchIconLink');
+        const favLink = document.getElementById('faviconIconLink');
+        if (touchLink) touchLink.href = encodedSvg;
+        if (favLink) favLink.href = encodedSvg;
+
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, 512, 512);
+            const pngDataUrl = canvas.toDataURL('image/png');
+            if (touchLink) touchLink.href = pngDataUrl;
+            if (favLink) favLink.href = pngDataUrl;
+          }
+        };
+        img.src = encodedSvg;
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
